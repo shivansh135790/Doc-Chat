@@ -108,3 +108,19 @@ def test_chat_low_similarity_fallback(client: TestClient) -> None:
     sources_event = next(e for e in events if e.get("type") == "sources")
     assert tokens == FALLBACK_ANSWER
     assert sources_event["sources"] == []
+
+
+def test_groq_llm_provider_configuration() -> None:
+    from app.config import Settings
+    from app.services.llm import OpenAILLMProvider, build_llm_provider
+
+    cfg = Settings(
+        llm_provider="groq",
+        groq_api_key="gsk_test_key",
+        groq_chat_model="llama-3.3-70b-versatile",
+    )
+    provider = build_llm_provider(cfg)
+    assert isinstance(provider, OpenAILLMProvider)
+    assert provider.model_name == "llama-3.3-70b-versatile"
+    assert str(provider._client.base_url).startswith("https://api.groq.com/openai/v1")
+

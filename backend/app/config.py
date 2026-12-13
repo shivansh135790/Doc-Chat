@@ -23,11 +23,13 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 1440
 
     # Providers
-    llm_provider: Literal["openai", "anthropic", "mock"] = "openai"
+    llm_provider: Literal["openai", "anthropic", "groq", "mock"] = "openai"
     embedding_provider: Literal["openai", "local"] = "openai"
     openai_api_key: str = ""
     openai_chat_model: str = "gpt-4o-mini"
     openai_embedding_model: str = "text-embedding-3-small"
+    groq_api_key: str = ""
+    groq_chat_model: str = "llama-3.3-70b-versatile"
     anthropic_api_key: str = ""
     anthropic_chat_model: str = "claude-3-5-sonnet-latest"
     embedding_dim: int = 1536

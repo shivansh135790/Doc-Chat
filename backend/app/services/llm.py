@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4o": (2.50, 10.00),
+    "llama-3.3-70b-versatile": (0.59, 0.79),
+    "llama-3.1-8b-instant": (0.05, 0.08),
     "claude-3-5-sonnet-latest": (3.00, 15.00),
     "claude-3-5-haiku-latest": (0.80, 4.00),
 }
@@ -54,15 +56,23 @@ class LLMProvider(ABC):
 
 
 class OpenAILLMProvider(LLMProvider):
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        *,
+        base_url: str | None = None,
+        api_key_env: str = "OPENAI_API_KEY",
+        provider_name: str = "openai",
+    ) -> None:
         if not api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is required when LLM_PROVIDER=openai. "
-                "Set OPENAI_API_KEY or switch LLM_PROVIDER=mock."
+                f"{api_key_env} is required when LLM_PROVIDER={provider_name}. "
+                f"Set {api_key_env} or switch LLM_PROVIDER=mock."
             )
         from openai import OpenAI
 
-        self._client = OpenAI(api_key=api_key)
+        self._client = OpenAI(api_key=api_key, base_url=base_url)
         self.model_name = model
 
     def stream_answer(
@@ -194,6 +204,14 @@ def build_llm_provider(settings: Settings | None = None) -> LLMProvider:
     cfg = settings or get_settings()
     if cfg.llm_provider == "mock":
         return MockLLMProvider()
+    if cfg.llm_provider == "groq":
+        return OpenAILLMProvider(
+            api_key=cfg.groq_api_key,
+            model=cfg.groq_chat_model,
+            base_url="https://api.groq.com/openai/v1",
+            api_key_env="GROQ_API_KEY",
+            provider_name="groq",
+        )
     if cfg.llm_provider == "anthropic":
         return AnthropicLLMProvider(
             api_key=cfg.anthropic_api_key,
