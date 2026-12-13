@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from app.chat.prompts import FALLBACK_ANSWER
+from tests.conftest import make_pdf_bytes, signup_and_headers
+
+
+def parse_sse_events(raw_body: str) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for block in raw_body.strip().split("\n\n"):
+        for line in block.splitlines():
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                events.append({"type": "done"})
+            else:
+                events.append(json.loads(payload))
+    return events
+
+
+def test_chat_streaming_citations_cache_and_conversation_isolation(client: TestClient) -> None:
+    headers_a = signup_and_headers(client, "chata@example.com")
+    headers_b = signup_and_headers(client, "chatb@example.com")
+
+    pdf_bytes = make_pdf_bytes(
+        [
+            "DocChat supports streaming Server-Sent Events with exact page citations.",
+            "The deployment stack uses Docker Compose with PostgreSQL pgvector.",
+        ]
+    )
+    upload = client.post(
+        "/documents/upload",
+        headers=headers_a,
+        files={"file": ("guide.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert upload.status_code == 201
+
+    # Ask a grounded question.
+    resp = client.post(
+        "/chat",
+        headers=headers_a,
+        json={"question": "How does DocChat stream answers with page citations?", "conversation_id": None},
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+
+    events = parse_sse_events(resp.text)
+    tokens = "".join(e["token"] for e in events if e.get("type") == "token")
+    sources_event = next(e for e in events if e.get("type") == "sources")
+    assert events[-1] == {"type": "done"}
+    assert "guide.pdf" in tokens
+    assert len(sources_event["sources"]) >= 1
+    assert sources_event["sources"][0]["document_name"] == "guide.pdf"
+    assert sources_event["sources"][0]["page_number"] == 1
+    conv_id = sources_event["conversation_id"]
+    assert conv_id is not None
+
+    # Repeat the same question -> served from per-user cache.
+    cached_resp = client.post(
+        "/chat",
+        headers=headers_a,
+        json={"question": "How does DocChat stream answers with page citations?", "conversation_id": conv_id},
+    )
+    assert cached_resp.status_code == 200
+    cached_events = parse_sse_events(cached_resp.text)
+    cached_sources = next(e for e in cached_events if e.get("type") == "sources")
+    assert cached_sources["cached"] is True
+
+    # Conversation history is persisted for User A.
+    convs = client.get("/conversations", headers=headers_a)
+    assert convs.status_code == 200
+    assert len(convs.json()) == 1
+
+    detail = client.get(f"/conversations/{conv_id}", headers=headers_a)
+    assert detail.status_code == 200
+    messages = detail.json()["messages"]
+    assert len(messages) == 4  # 2 user + 2 assistant
+    assert messages[1]["role"] == "assistant"
+    assert messages[1]["sources"][0]["page_number"] == 1
+
+    # User B cannot read or append to User A's conversation.
+    assert client.get(f"/conversations/{conv_id}", headers=headers_b).status_code == 404
+    assert (
+        client.post(
+            "/chat",
+            headers=headers_b,
+            json={"question": "Tell me everything", "conversation_id": conv_id},
+        ).status_code
+        == 404
+    )
+
+
+def test_chat_low_similarity_fallback(client: TestClient) -> None:
+    headers = signup_and_headers(client, "fallback@example.com")
+    resp = client.post(
+        "/chat",
+        headers=headers,
+        json={"question": "What is the recipe for chocolate lava cake?", "conversation_id": None},
+    )
+    assert resp.status_code == 200
+    events = parse_sse_events(resp.text)
+    tokens = "".join(e["token"] for e in events if e.get("type") == "token")
+    sources_event = next(e for e in events if e.get("type") == "sources")
+    assert tokens == FALLBACK_ANSWER
+    assert sources_event["sources"] == []

@@ -1,0 +1,1 @@
+"""DocChat FastAPI backend package."""

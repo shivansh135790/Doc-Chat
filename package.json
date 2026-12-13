@@ -1,0 +1,15 @@
+{
+  "name": "docchat",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:backend": "node ./scripts/dev-backend.mjs",
+    "dev:full": "node ./scripts/dev-full.mjs",
+    "build": "npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint",
+    "test:backend": "backend\\.venv\\Scripts\\pytest.exe backend\\tests -v"
+  },
+  "dependencies": {
+    "next": "^16.5.1"
+  }
+}

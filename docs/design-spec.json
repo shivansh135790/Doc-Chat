@@ -1,0 +1,109 @@
+{
+  "summary": "A DocChat landing page and app shell. The wordmark is split into two stacked lines (DOC / CHAT) that part on scroll while a cut-out PDF page rises through the gap. Warm bone ground, a single oxide pigment, a high-contrast display serif for all voice, and monospaced type for all data: page numbers, chunk counts, latency, scores.",
+
+  "claude_code_instructions": {
+    "context": "Read DocChat_Project_Plan.md first. Work ONLY inside frontend/ (Next.js App Router, TypeScript, Tailwind CSS). Do not touch backend/. Use the folder structure in section B1 of the plan: app/page.tsx (landing), app/login, app/signup, app/dashboard, app/dashboard/chat/[id], and components/ (UploadBox, DocumentList, ChatWindow, MessageBubble, CitationCard, Navbar).",
+    "order_of_work": [
+      "1. Design tokens: CSS variables in app/globals.css, mapped into tailwind.config.ts. Load fonts with next/font/google (Instrument Serif, Azeret Mono). Set border-radius to 0 globally.",
+      "2. Navbar, then landing page (hero, drawing, pinned study, results table, close).",
+      "3. Auth pages, dashboard (UploadBox, DocumentList), chat (ChatWindow, MessageBubble, CitationCard) restyled with the same tokens.",
+      "4. Dark mode, responsive pass, reduced-motion pass.",
+      "5. Run `npm run build` and `npm run lint`, fix every error, and check the landing page at 1440x900, 1280x640 (short and wide), 768x1024 and 390x844."
+    ],
+    "rules": [
+      "Use real routes: CTAs link to /signup and /login. Fetch nothing from the backend on the landing page.",
+      "Marketing motion lives in small client components (use client). Keep pages as server components where possible.",
+      "Install no new dependencies beyond those in the plan (react-markdown, react-dropzone, react-hot-toast, lucide-react, zod). Use plain CSS and IntersectionObserver for scroll effects, no animation library.",
+      "Keep the plan's functional requirements intact: streaming render, stop button, copy button, auto-scroll, citation cards, empty/loading/error states, keyboard focus states, labels."
+    ]
+  },
+
+  "style": {
+    "description": "A warm bone field with near-black ink and one earth pigment used for emphasis and never as a fill. A high-contrast display serif does the talking at every size; everything factual is monospaced, small and widely tracked. Square corners throughout. A matching dark theme inverts the ground and ink and keeps the same single pigment.",
+    "prompt": "Apply a warm editorial style. LIGHT tokens: ground #E7E3DA, secondary ground #DCD7CB, ink #1A1917, secondary ink #4A4741, muted #6E6A61, pigment #9B3418, hairlines rgba(26,25,23,.16). DARK tokens (html.dark, toggled by the navbar button, default to prefers-color-scheme, persisted): ground #161513, secondary ground #1E1C19, ink #E7E3DA, secondary ink #B9B4A8, muted #8A857A, pigment #D9694A (lightened only enough to hold 4.5:1 contrast on the dark ground), hairlines rgba(231,227,218,.16). Typography: 'Instrument Serif' roman and italic for all display and headings, letter-spacing -.015em, italic reserved for the emphasised phrase in the pigment; 'Azeret Mono' 400-600 at 10.5-12.5px with letter-spacing .15em-.17em, uppercase, for labels, and 12.5-13px sentence case for body copy and chat answers. Border-radius 0 everywhere, including buttons, inputs, toasts and the upload dropzone. MUST keep the pigment to type, a rule, a focus outline or a marker, never a filled area. DO NOT use a gradient, a glow, a bento grid, a feature-card row, an emoji icon or a drop shadow on anything other than the cut-out PDF subject. Icons come from lucide-react at 1.5px stroke only."
+  },
+
+  "layout_and_structure": {
+    "description": "Landing page in seven sections. The hero brackets a cut-out PDF page between two lines of a split wordmark; body sections alternate a two-column prose-and-drawing layout with hairline-ruled data, one pinned study of the retrieval pipeline, and a results table, closing on a full-width wordmark cropped by the page edge. The authenticated app (login, signup, dashboard, chat) reuses the same tokens and hairline grammar.",
+    "prompts": [
+      {
+        "part": "Navigation (components/Navbar.tsx)",
+        "prompt": "Fixed 60px bar on a translucent ground with a 14px backdrop blur and a bottom hairline. Serif wordmark 'DocChat' at 19px with a trailing period in the pigment; monospaced uppercase links at 10.5px (How it works, Evaluation, GitHub) taking a pigment underline on hover; a square dark-mode toggle (lucide Sun/Moon); one square button: 'Sign up' when logged out, 'Dashboard' plus 'Log out' when logged in. On mobile the links collapse into a keyboard-accessible menu."
+      },
+      {
+        "part": "Hero",
+        "prompt": "Full viewport minus the nav, on the secondary ground, overflow clipped with isolation isolate. A copy stack sits left at no more than 44vw: monospaced eyebrow ('RAG / PDF Q&A / CITED ANSWERS'), a headline at clamp(30px,4vw,56px) such as 'Ask your documents. Get answers with the *page number*.' with the italic phrase in the pigment, a monospaced lede (upload a PDF, ask in plain language, answers stream in and cite the exact page), two square buttons ('Start free' to /signup, 'Log in' to /login), and a corner-pinned monospaced caption such as 'FIG. 01 — p. 14 of 62'. The wordmark is split into TWO stacked lines, 'DOC' and 'CHAT', right aligned at clamp(74px,17.5vw,258px) with line-height .82. The upper line sits above the subject in the stacking order, the lower beneath it, and the cut-out subject (a flat PDF page sheet with a few ruled text lines, one line underlined in the pigment, and a small monospaced 'p.14' tab) stands in the gap."
+      },
+      {
+        "part": "Section drawing: how a page becomes chunks",
+        "prompt": "Two columns. Left: a headline ('Every answer starts as a page.'), a monospaced lede and a hairline-ruled definition list whose rows carry a monospaced pigment label, a description and a right-aligned value: INGEST (PyMuPDF text per page), CHUNK (about 500 tokens, 50-100 overlap, page number kept), EMBED (batched, stored in pgvector), SCOPE (every query filtered by user_id). Right: an SVG line drawing on the page ground of an A4 page drawn strictly TO SCALE (210 x 297 units, one SVG unit = 1 mm), with hairline construction geometry for the text block margins, chunk boundaries as pigment markers (computed from the chunk model, not eyeballed), the overlap bands between consecutive chunks, and thin leaders out to monospaced labels ('CHUNK 3', 'OVERLAP 75 TOK', 'PAGE 14'). The page outline gets a heavier stroke so it does not read as one more leader."
+      },
+      {
+        "part": "Pinned study: one question through the pipeline",
+        "prompt": "A tall section (about 300vh) with a sticky full-height stage carrying a heading, the page subject, a marker travelling a real arc from the question to the top-k chunks to the cited page, and a row of monospaced readouts: TOKENS, CHUNKS, TOP-K, SIMILARITY, PAGE CITED. Scroll progress drives three stages: (1) embed the question, (2) similarity search over the chunks, (3) cite the winning pages. Every displayed number is derived from ONE stated model written at the top of the component as a comment: chunk_count = ceil((doc_tokens - overlap) / (chunk_size - overlap)) for a stated sample document (for example 62 pages, 500-token chunks, 75-token overlap), top-k fixed at 5 of the retrieved 20 after reranking, and cosine similarity values taken from a small fixed sample defined in the file. The drawing and the readouts must be the same calculation. Bind the marker's path to percentages of its container, not viewport units. Label the whole study 'ILLUSTRATIVE MODEL' in monospace so it is never mistaken for live data."
+      },
+      {
+        "part": "Security and grounding rows",
+        "prompt": "Hairline-ruled rows with a monospaced pigment label, a description and a right-aligned classification, plus a two-column prose-and-data pairing. Rows: GROUNDED (answers only from retrieved context), FALLBACK ('I couldn't find this in your documents' when similarity is low), CITED (document, page, snippet under every answer), ISOLATED (user_id filter on every query, JWT on protected routes), STREAMED (SSE token by token). Only list features that exist in the plan."
+      },
+      {
+        "part": "Evaluation table (replaces the work table)",
+        "prompt": "A full-width table with monospaced uppercase headers over a hairline and a serif row name at clamp(15px,1.5vw,21px). Columns: METHOD, HIT@5, MRR, AVG LATENCY, CHUNK/OVERLAP. Rows: Vector only, Hybrid (vector + Postgres full-text), Hybrid + rerank (20 to 5). Read values from a typed file, frontend/lib/eval-results.ts, populated from backend/eval/run_eval.py output. Until real numbers exist, render each cell as an em dash and show a monospaced note 'PENDING — run eval/run_eval.py'. On narrow screens each row collapses to a two-column grid."
+      },
+      {
+        "part": "Close",
+        "prompt": "A short headline with one italic pigment phrase ('Your PDFs, *answerable*.'), a monospaced fine-print line, two square buttons pushed to the opposite edge ('Create account', 'View on GitHub'), a hairline footer strip with the stack in monospace (Next.js, FastAPI, PostgreSQL + pgvector), then the wordmark 'DocChat' full width at clamp(80px,20vw,300px) translated down .17em so the page edge crops it, bookending the hero."
+      },
+      {
+        "part": "Auth pages (login, signup)",
+        "prompt": "Single centered column, max-width 420px, on the page ground. Serif heading, monospaced uppercase labels above square inputs with a hairline border and a pigment focus outline. Validate with zod. Show errors as a monospaced pigment line under the field, not a coloured box. Submit button is square, ink on ground, inverted on hover."
+      },
+      {
+        "part": "Dashboard (UploadBox, DocumentList)",
+        "prompt": "Square dashed-hairline dropzone (react-dropzone) with a monospaced instruction line and a progress rule that fills in the pigment as a 1px line, never a filled bar. Document list as hairline-ruled rows: serif filename, monospaced pages and status (UPLOADING, PROCESSING, READY, FAILED), right-aligned delete button that opens an inline square confirmation. Include empty, loading (hairline skeleton rows) and error states."
+      },
+      {
+        "part": "Chat (ChatWindow, MessageBubble, CitationCard)",
+        "prompt": "Three regions: a history sidebar of hairline-ruled conversation titles, a message column, and an input bar pinned to the bottom with a square send button that becomes a stop button while streaming. Messages are not bubbles: user messages are a right-aligned monospaced block with a hairline left rule, assistant answers are rendered with react-markdown in sentence-case Azeret Mono 13px with a blinking square caret while streaming. Under each answer, CitationCards sit in a horizontal hairline-ruled row: monospaced pigment page marker ('p.14'), serif document name, and a two-line monospaced snippet; clicking one opens the source (react-pdf at that page if installed, otherwise expands the full snippet). Copy and regenerate controls are small monospaced text buttons. Auto-scroll only while the user is at the bottom. The sidebar collapses to a drawer on mobile."
+      }
+    ]
+  },
+
+  "special_ui_components": [
+    {
+      "component": "Split-wordmark bracket",
+      "description": "The signature: the wordmark DOC / CHAT is two stacked lines and the PDF page stands in the gap.",
+      "prompt": "Split the wordmark across two absolutely positioned lines, right aligned, the upper one ABOVE the subject in the stacking order and the lower one BENEATH it, so the page is bracketed rather than overlaid. On scroll, pull the two lines apart (the upper up and outward, the lower down and outward, around 20vh each) while the subject rises roughly 24vh and scales up slightly, so the gap opens as the document arrives. Position the subject horizontally so it genuinely overlaps both lines; if it sits clear of them the occlusion does not read at all."
+    },
+    {
+      "component": "Cut-out subject sizing",
+      "description": "How to place the PDF-page subject so it survives every viewport.",
+      "prompt": "Build the subject as an inline SVG or a transparent PNG/WebP in /public. Size it by HEIGHT with width auto and a max-width, never by width plus an aspect-ratio. Verify its bounding box sits inside the hero at several viewport sizes including short-and-wide (1280x640). With next/image, set width and height to the file's real pixels and add height:auto in CSS."
+    },
+    {
+      "component": "Streaming answer",
+      "description": "Live token rendering that still reads as typography.",
+      "prompt": "Consume POST /chat via fetch with a ReadableStream (SSE). Append tokens to state in batches on requestAnimationFrame to avoid re-rendering per token. Render sources when the final event arrives. Support AbortController for the stop button. Respect prefers-reduced-motion by hiding the blinking caret animation."
+    },
+    {
+      "component": "Computed study",
+      "description": "A pinned section whose motion is a real model, not a loop.",
+      "prompt": "Drive the study from scroll progress through the section and derive every displayed value from one stated model (chunk size, overlap, top-k, similarity samples) so the drawn result and the printed number are the same calculation. Bind the marker's path to percentages of its container rather than viewport units, or it leaves the stage at other viewport sizes."
+    },
+    {
+      "component": "Reveal grammar",
+      "description": "How copy arrives.",
+      "prompt": "Reveal blocks from {opacity:0, translateY(18-22px)} with .07s steps between siblings, scoped to a class added only when prefers-reduced-motion is not set. Anything already on screen at load (the wordmark lines and the subject) must reveal on requestAnimationFrame and must NOT be observed, because on a short viewport they can sit inside a negative root margin, never intersect, and stay invisible permanently. Keep a scroll-position-bound layer as well so the page still moves when the reader scrolls back up."
+    },
+    {
+      "component": "Evidence rules",
+      "description": "What the page may claim.",
+      "prompt": "Only DocChat's own features from the project plan and measured results. DO NOT invent accuracy numbers, latency numbers, user counts, awards, press quotes, client logos or testimonials. Evaluation figures come only from lib/eval-results.ts and show an em dash until real. The pinned study is labelled ILLUSTRATIVE MODEL. Anything drawn to scale (the A4 page) must actually be to scale."
+    },
+    {
+      "component": "Accessibility and responsiveness",
+      "description": "Baseline the plan already requires.",
+      "prompt": "Visible pigment focus outlines on every interactive element, labelled inputs, full keyboard operation of the navbar, dropzone, chat input and citation cards, aria-live=polite on the streaming answer, contrast of 4.5:1 or better in both themes, and layouts that hold from 360px to 1920px wide. With prefers-reduced-motion, the hero and pinned study render in their final static state."
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "corpus": [
+    {
+      "filename": "docchat_architecture_guide.pdf",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "DocChat Architecture Overview. DocChat uses a Next.js frontend and a FastAPI backend backed by PostgreSQL with the pgvector extension. The default API port is 8000 and the frontend runs on port 3000. All authenticated requests use HTTP Bearer JWT tokens signed with HS256."
+        },
+        {
+          "page_number": 2,
+          "text": "Database Schema Specification. The users table stores id, email, hashed_password, and created_at. Passwords are hashed using bcrypt with a random salt. The documents table stores id, user_id, filename, page_count, status, and created_at. Valid document statuses are UPLOADING, PROCESSING, READY, and FAILED."
+        },
+        {
+          "page_number": 3,
+          "text": "Vector Storage and Indexing. The chunks table stores document_id, user_id, page_number, content, and a 1536-dimensional embedding vector. PostgreSQL creates an HNSW index using vector_cosine_ops on chunks.embedding, a B-tree index on chunks.user_id, and a GIN full-text index on to_tsvector('english', content)."
+        },
+        {
+          "page_number": 4,
+          "text": "PDF Ingestion Pipeline. Uploaded files must end in .pdf, start with the %PDF- magic header, and remain under 20 MB. PyMuPDF extracts text per page. Empty PDFs with zero pages and image-only scanned PDFs with no extractable text are rejected with HTTP 400."
+        },
+        {
+          "page_number": 5,
+          "text": "Chunking Strategy. Text is split into overlapping chunks targeting 500 tokens with a 75-token overlap. Each chunk retains its exact 1-indexed page_number so answers can cite the exact source page. Embeddings are generated in batches of 64 chunks to reduce API round-trips."
+        },
+        {
+          "page_number": 6,
+          "text": "Retrieval and Hybrid Search. Vector similarity search retrieves the top 20 candidate chunks filtered strictly by user_id. When hybrid search is enabled, PostgreSQL full-text search using plainto_tsquery also retrieves up to 20 keyword matches, and both lists are fused with Reciprocal Rank Fusion using k=60."
+        },
+        {
+          "page_number": 7,
+          "text": "Reranking and Grounding Threshold. The top 20 fused candidates are reranked down to the top 5 passages before prompting the LLM. If the highest vector similarity falls below 0.25 and keyword coverage is weak, DocChat returns the fallback message: I couldn't find this in your documents."
+        },
+        {
+          "page_number": 8,
+          "text": "Streaming Chat API. POST /chat streams tokens via Server-Sent Events (text/event-stream). Each token event has type token, followed by a sources event containing document_name, page_number, snippet, conversation_id, and latency/token cost metrics, ending with data: [DONE]."
+        },
+        {
+          "page_number": 9,
+          "text": "Conversations and Persistence. Each chat creates or appends to a row in conversations linked to user_id and an optional document_id. Both user and assistant turns are saved in messages, where assistant rows store structured citation JSON in the sources column."
+        },
+        {
+          "page_number": 10,
+          "text": "Security, Rate Limiting, and Caching. Every protected route depends on get_current_user and scopes SQL queries by user_id so User A can never access User B's files or chats. A sliding-window rate limiter defaults to 60 requests per 60 seconds per client IP. Repeated questions are served from a 300-second per-user TTL cache that invalidates automatically on document upload or deletion."
+        },
+        {
+          "page_number": 11,
+          "text": "Deployment and Operations. The backend ships with a Python 3.12-slim Dockerfile and a root docker-compose.yml running pgvector/pgvector:pg16 alongside the FastAPI container. Health checks are exposed at GET /health returning {\"status\": \"ok\"}. CORS origins are configured via the CORS_ORIGINS environment variable."
+        },
+        {
+          "page_number": 12,
+          "text": "Observability and Cost Tracking. Every chat completion logs latency_ms, prompt_tokens, completion_tokens, and estimated_cost_usd. Default OpenAI chat model is gpt-4o-mini priced at $0.15 per million input tokens and $0.60 per million output tokens. Anthropic Claude 3.5 Sonnet is also supported via LLM_PROVIDER=anthropic."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {"id": 1, "question": "What database extension does DocChat use for vector search?", "expected_page": 1, "expected_answer": "pgvector"},
+    {"id": 2, "question": "What port does the FastAPI backend run on by default?", "expected_page": 1, "expected_answer": "8000"},
+    {"id": 3, "question": "What port does the Next.js frontend run on?", "expected_page": 1, "expected_answer": "3000"},
+    {"id": 4, "question": "Which signing algorithm is used for JWT tokens?", "expected_page": 1, "expected_answer": "HS256"},
+    {"id": 5, "question": "How are user passwords hashed in the database?", "expected_page": 2, "expected_answer": "bcrypt"},
+    {"id": 6, "question": "What columns are stored in the users table?", "expected_page": 2, "expected_answer": "id, email, hashed_password, created_at"},
+    {"id": 7, "question": "What are the four valid document status values?", "expected_page": 2, "expected_answer": "UPLOADING, PROCESSING, READY, FAILED"},
+    {"id": 8, "question": "Which columns exist on the documents table?", "expected_page": 2, "expected_answer": "id, user_id, filename, page_count, status, created_at"},
+    {"id": 9, "question": "What is the embedding vector dimensionality in chunks?", "expected_page": 3, "expected_answer": "1536"},
+    {"id": 10, "question": "What index type is created on chunks.embedding?", "expected_page": 3, "expected_answer": "HNSW"},
+    {"id": 11, "question": "Which operator class is used for the HNSW vector index?", "expected_page": 3, "expected_answer": "vector_cosine_ops"},
+    {"id": 12, "question": "What kind of index is used for PostgreSQL full-text search on chunk content?", "expected_page": 3, "expected_answer": "GIN"},
+    {"id": 13, "question": "What is the maximum allowed PDF upload file size?", "expected_page": 4, "expected_answer": "20 MB"},
+    {"id": 14, "question": "What magic header must uploaded PDF files begin with?", "expected_page": 4, "expected_answer": "%PDF-"},
+    {"id": 15, "question": "Which library extracts text per page from PDFs?", "expected_page": 4, "expected_answer": "PyMuPDF"},
+    {"id": 16, "question": "What HTTP status code is returned for scanned image-only PDFs?", "expected_page": 4, "expected_answer": "400"},
+    {"id": 17, "question": "What is the target chunk size in tokens?", "expected_page": 5, "expected_answer": "500 tokens"},
+    {"id": 18, "question": "How many tokens of overlap are used between consecutive chunks?", "expected_page": 5, "expected_answer": "75-token overlap"},
+    {"id": 19, "question": "How many chunks are embedded per API batch?", "expected_page": 5, "expected_answer": "64"},
+    {"id": 20, "question": "How are page numbers indexed on stored chunks?", "expected_page": 5, "expected_answer": "1-indexed"},
+    {"id": 21, "question": "How many candidate chunks does vector similarity search retrieve?", "expected_page": 6, "expected_answer": "20"},
+    {"id": 22, "question": "Which PostgreSQL function parses the query for keyword search?", "expected_page": 6, "expected_answer": "plainto_tsquery"},
+    {"id": 23, "question": "What fusion algorithm combines vector and keyword search rankings?", "expected_page": 6, "expected_answer": "Reciprocal Rank Fusion"},
+    {"id": 24, "question": "What constant k is used in Reciprocal Rank Fusion?", "expected_page": 6, "expected_answer": "60"},
+    {"id": 25, "question": "How many top passages remain after reranking?", "expected_page": 7, "expected_answer": "5"},
+    {"id": 26, "question": "What is the minimum similarity threshold before triggering fallback?", "expected_page": 7, "expected_answer": "0.25"},
+    {"id": 27, "question": "What fallback message is returned when no relevant passages are found?", "expected_page": 7, "expected_answer": "I couldn't find this in your documents."},
+    {"id": 28, "question": "What media type does POST /chat use for streaming?", "expected_page": 8, "expected_answer": "text/event-stream"},
+    {"id": 29, "question": "What sentinel terminates the SSE stream?", "expected_page": 8, "expected_answer": "data: [DONE]"},
+    {"id": 30, "question": "Which fields are included in the sources SSE event?", "expected_page": 8, "expected_answer": "document_name, page_number, snippet, conversation_id"},
+    {"id": 31, "question": "Which table stores structured citation JSON for assistant turns?", "expected_page": 9, "expected_answer": "messages"},
+    {"id": 32, "question": "Is document_id required or optional on a conversation?", "expected_page": 9, "expected_answer": "optional"},
+    {"id": 33, "question": "What dependency enforces authentication on protected routes?", "expected_page": 10, "expected_answer": "get_current_user"},
+    {"id": 34, "question": "What is the default rate limit per client IP?", "expected_page": 10, "expected_answer": "60 requests per 60 seconds"},
+    {"id": 35, "question": "What is the TTL for the per-user query cache?", "expected_page": 10, "expected_answer": "300 seconds"},
+    {"id": 36, "question": "When is a user's query cache invalidated?", "expected_page": 10, "expected_answer": "on document upload or deletion"},
+    {"id": 37, "question": "Which base Docker image is used for the backend container?", "expected_page": 11, "expected_answer": "python:3.12-slim"},
+    {"id": 38, "question": "Which Postgres Docker image is used in docker-compose.yml?", "expected_page": 11, "expected_answer": "pgvector/pgvector:pg16"},
+    {"id": 39, "question": "What endpoint exposes backend health checks?", "expected_page": 11, "expected_answer": "GET /health"},
+    {"id": 40, "question": "Which environment variable controls allowed CORS origins?", "expected_page": 11, "expected_answer": "CORS_ORIGINS"},
+    {"id": 41, "question": "What is the default OpenAI chat model?", "expected_page": 12, "expected_answer": "gpt-4o-mini"},
+    {"id": 42, "question": "What is the input token price for gpt-4o-mini?", "expected_page": 12, "expected_answer": "$0.15 per million"},
+    {"id": 43, "question": "What is the output token price for gpt-4o-mini?", "expected_page": 12, "expected_answer": "$0.60 per million"},
+    {"id": 44, "question": "How do you enable Anthropic Claude 3.5 Sonnet as the LLM provider?", "expected_page": 12, "expected_answer": "LLM_PROVIDER=anthropic"},
+    {"id": 45, "question": "Which telemetry metrics are logged for each chat completion?", "expected_page": 12, "expected_answer": "latency_ms, prompt_tokens, completion_tokens, estimated_cost_usd"},
+    {"id": 46, "question": "How does DocChat prevent User A from reading User B's documents?", "expected_page": 10, "expected_answer": "scopes SQL queries by user_id"},
+    {"id": 47, "question": "Why are embeddings generated in batches instead of one by one?", "expected_page": 5, "expected_answer": "reduce API round-trips"},
+    {"id": 48, "question": "What index speeds up user-scoped queries on chunks?", "expected_page": 3, "expected_answer": "B-tree index on chunks.user_id"},
+    {"id": 49, "question": "What happens if an uploaded PDF has zero pages?", "expected_page": 4, "expected_answer": "rejected with HTTP 400"},
+    {"id": 50, "question": "What frontend framework pairs with the FastAPI backend in DocChat?", "expected_page": 1, "expected_answer": "Next.js"}
+  ]
+}
