@@ -42,7 +42,7 @@ export default function DocumentList({ documents, state, onRetry, onDelete }: Do
             <span className="pdf-index">PDF</span>
             <h3>
               {document.status === "READY" ? (
-                <Link className="document-title-link" href="/dashboard/chat/new">{document.filename}</Link>
+                <Link className="document-title-link" href={`/dashboard/chat/new?doc=${encodeURIComponent(String(document.id))}`}>{document.filename}</Link>
               ) : (
                 document.filename
               )}
@@ -52,7 +52,7 @@ export default function DocumentList({ documents, state, onRetry, onDelete }: Do
           <span className={`document-status status-${document.status.toLowerCase()}`}><i />{document.status}</span>
           <div className="document-actions">
             {document.status === "READY" && (
-              <Link className="document-chat-link" href="/dashboard/chat/new">CHAT →</Link>
+              <Link className="document-chat-link" href={`/dashboard/chat/new?doc=${encodeURIComponent(String(document.id))}`}>CHAT →</Link>
             )}
             <div className="document-delete">
               {confirming === document.id ? <div className="delete-confirm"><span>DELETE?</span><button type="button" disabled={deleting === document.id} onClick={() => void confirmDelete(document)}>{deleting === document.id ? "WAIT" : "YES"}</button><button type="button" onClick={() => setConfirming(null)}>NO</button></div> : <button type="button" aria-label={`Delete ${document.filename}`} onClick={() => { setDeleteError(""); setConfirming(document.id); }}>DELETE</button>}

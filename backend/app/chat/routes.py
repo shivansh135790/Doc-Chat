@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import Iterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -195,13 +196,29 @@ def chat(
         metrics = GenerationMetrics(model=llm_provider.model_name)
         collected_tokens: list[str] = []
 
-        for token in llm_provider.stream_answer(
-            system_prompt=SYSTEM_PROMPT,
-            user_prompt=user_prompt,
-            metrics=metrics,
-        ):
-            collected_tokens.append(token)
-            yield _sse_event({"type": "token", "token": token, "conversation_id": conversation.id})
+        try:
+            for token in llm_provider.stream_answer(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                metrics=metrics,
+            ):
+                collected_tokens.append(token)
+                yield _sse_event(
+                    {"type": "token", "token": token, "conversation_id": conversation.id}
+                )
+        except Exception as exc:
+            logger.exception("LLM streaming failed for conversation_id=%d", conversation.id)
+            safe_detail = re.sub(r"(sk-|gsk_)[A-Za-z0-9_-]+", r"\1***", str(exc))
+            safe_detail = safe_detail.splitlines()[0][:240] if safe_detail else type(exc).__name__
+            yield _sse_event(
+                {
+                    "type": "error",
+                    "detail": f"AI provider error ({type(exc).__name__}): {safe_detail}",
+                    "conversation_id": conversation.id,
+                }
+            )
+            yield "data: [DONE]\n\n"
+            return
 
         full_answer = "".join(collected_tokens).strip() or FALLBACK_ANSWER
         if full_answer == FALLBACK_ANSWER:
@@ -292,3 +309,26 @@ def get_conversation(
             detail="Conversation not found.",
         )
     return conversation
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(
+    conversation_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    conversation = db.scalar(
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.user_id == current_user.id,
+        )
+    )
+    if conversation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        )
+
+    db.delete(conversation)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

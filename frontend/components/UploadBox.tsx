@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { ApiError, DocumentRecord, uploadDocument } from "@/lib/api";
@@ -11,20 +12,20 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export default function UploadBox({ onUploaded }: UploadBoxProps) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [message, setMessage] = useState("");
+  const [uploadedDoc, setUploadedDoc] = useState<DocumentRecord | null>(null);
   const [error, setError] = useState("");
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
     if (!file) return;
     setError("");
-    setMessage("");
+    setUploadedDoc(null);
     setProgress(0);
     setUploading(true);
     try {
       const uploaded = await uploadDocument(file, setProgress);
       onUploaded(uploaded);
-      setMessage(`${file.name} added. Processing may take a moment.`);
+      setUploadedDoc(uploaded);
     } catch (uploadError) {
       setError(uploadError instanceof ApiError ? uploadError.message : "Upload failed. Please try again.");
     } finally {
@@ -56,7 +57,20 @@ export default function UploadBox({ onUploaded }: UploadBoxProps) {
         </div>
       </RippleSurface>
       {(error || rejectionMessage) && <p className="upload-message" role="alert">{error || rejectionMessage}</p>}
-      {message && <p className="upload-message" role="status">{message}</p>}
+      {uploadedDoc && (
+        <p className="upload-message upload-ready-row" role="status">
+          <span>
+            {uploadedDoc.status === "READY"
+              ? `${uploadedDoc.filename} is ready (${uploadedDoc.page_count ?? "—"} pages).`
+              : `${uploadedDoc.filename} uploaded (${uploadedDoc.status}).`}
+          </span>
+          {uploadedDoc.status === "READY" && (
+            <Link className="upload-chat-link" href={`/dashboard/chat/new?doc=${encodeURIComponent(String(uploadedDoc.id))}`}>
+              Start chatting →
+            </Link>
+          )}
+        </p>
+      )}
     </section>
   );
 }

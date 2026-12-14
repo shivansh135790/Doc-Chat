@@ -21,7 +21,7 @@ export default function CloseSection() {
             <Link className="button button-primary" href="/signup">Create account</Link>
           </RippleSurface>
           <RippleSurface>
-            <a className="button button-secondary" href="https://github.com" target="_blank" rel="noreferrer">View on GitHub</a>
+            <a className="button button-secondary" href="https://github.com/zaptox369/Doc-Chat" target="_blank" rel="noreferrer">View on GitHub</a>
           </RippleSurface>
         </div>
       </div>

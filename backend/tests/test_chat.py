@@ -83,8 +83,9 @@ def test_chat_streaming_citations_cache_and_conversation_isolation(client: TestC
     assert messages[1]["role"] == "assistant"
     assert messages[1]["sources"][0]["page_number"] == 1
 
-    # User B cannot read or append to User A's conversation.
+    # User B cannot read, delete, or append to User A's conversation.
     assert client.get(f"/conversations/{conv_id}", headers=headers_b).status_code == 404
+    assert client.delete(f"/conversations/{conv_id}", headers=headers_b).status_code == 404
     assert (
         client.post(
             "/chat",
@@ -93,6 +94,10 @@ def test_chat_streaming_citations_cache_and_conversation_isolation(client: TestC
         ).status_code
         == 404
     )
+
+    # User A can delete their own conversation.
+    assert client.delete(f"/conversations/{conv_id}", headers=headers_a).status_code == 204
+    assert client.get("/conversations", headers=headers_a).json() == []
 
 
 def test_chat_low_similarity_fallback(client: TestClient) -> None:

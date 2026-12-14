@@ -139,7 +139,16 @@ export function getConversation(id: string): Promise<ConversationDetail> {
   return apiFetch<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`);
 }
 
-export async function startChat(question: string, conversationId: string | null, signal: AbortSignal): Promise<Response> {
+export function deleteConversation(id: string | number): Promise<void> {
+  return apiFetch<void>(`/conversations/${encodeURIComponent(String(id))}`, { method: "DELETE" });
+}
+
+export async function startChat(
+  question: string,
+  conversationId: string | null,
+  signal: AbortSignal,
+  documentId: number | null = null,
+): Promise<Response> {
   const headers = new Headers({ "Content-Type": "application/json", Accept: "text/event-stream" });
   const token = getAuthToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -149,7 +158,11 @@ export async function startChat(question: string, conversationId: string | null,
     response = await fetch(`${API_URL}/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ question, conversation_id: conversationId }),
+      body: JSON.stringify({
+        question,
+        conversation_id: conversationId,
+        document_id: documentId,
+      }),
       signal,
     });
   } catch (error) {

@@ -1073,3 +1073,124 @@ body {
   background: var(--pigment);
   color: var(--ground);
 }
+
+
+/* Theme toggle, Upload ready CTA, Chat document filter, Starter chips & History delete */
+.nav-theme-toggle {
+  display: grid;
+  width: 48px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+
+.nav-theme-toggle:hover {
+  border-color: var(--pigment);
+  color: var(--pigment);
+}
+
+.upload-ready-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.upload-chat-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.upload-chat-link:hover {
+  color: var(--pigment);
+}
+
+.chat-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.chat-doc-scope select {
+  max-width: 240px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+  color: var(--ink);
+  font: 8.5px var(--font-azeret-mono), monospace;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.chat-doc-scope select:focus {
+  border-color: var(--pigment);
+  outline: none;
+}
+
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+  max-width: 680px;
+}
+
+.chat-starter-chip {
+  padding: 10px 14px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: 10px/1.5 var(--font-azeret-mono), monospace;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+
+.chat-starter-chip:hover {
+  border-color: var(--pigment);
+  color: var(--pigment);
+}
+
+.chat-history-item {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-history-item > a {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0 !important;
+}
+
+.chat-history-delete {
+  flex: 0 0 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  transition: color 160ms ease;
+}
+
+.chat-history-delete:hover {
+  color: var(--pigment);
+}
+
+@media (max-width: 760px) {
+  .nav-theme-toggle {
+    width: 42px;
+    height: 48px;
+  }
+  .chat-doc-scope select {
+    max-width: 130px;
+  }
+}

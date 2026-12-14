@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   description: "Ask your documents and get answers with page citations.",
 };
 
-const initializeTheme = `document.documentElement.classList.add("dark");`;
+const initializeTheme = `try{const saved=localStorage.getItem("docchat-theme");if(saved==="light"){document.documentElement.classList.remove("dark");}else{document.documentElement.classList.add("dark");}}catch{document.documentElement.classList.add("dark");}`;
 
 export default function RootLayout({
   children,
