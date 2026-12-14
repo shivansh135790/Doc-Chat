@@ -65,7 +65,7 @@ export default function UploadBox({ onUploaded }: UploadBoxProps) {
               : `${uploadedDoc.filename} uploaded (${uploadedDoc.status}).`}
           </span>
           {uploadedDoc.status === "READY" && (
-            <Link className="upload-chat-link" href={`/dashboard/chat/new?doc=${encodeURIComponent(String(uploadedDoc.id))}`}>
+            <Link className="upload-chat-link" href={`/dashboard/chat/new?doc=${encodeURIComponent(String(uploadedDoc.id))}`} prefetch={true}>
               Start chatting →
             </Link>
           )}

@@ -66,7 +66,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(conversationId !== "new");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
@@ -319,7 +319,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
       <button className="chat-mobile-menu" type="button" aria-expanded={sidebarOpen} aria-controls="chat-history" onClick={() => setSidebarOpen((open) => !open)}>HISTORY</button>
       <aside id="chat-history" className={`chat-sidebar${sidebarOpen ? " is-open" : ""}`} aria-label="Conversation history">
         <Link className="chat-sidebar-brand" href="/dashboard">DocChat<span>.</span></Link>
-        <Link className="new-chat-link" href="/dashboard/chat/new" onClick={() => setSidebarOpen(false)}>+ NEW QUESTION</Link>
+        <Link className="new-chat-link" href="/dashboard/chat/new" prefetch={true} onClick={() => setSidebarOpen(false)}>+ NEW QUESTION</Link>
         <p className="chat-history-label">RECENT CONVERSATIONS</p>
         {historyLoading ? (
           <div className="history-loading">LOADING HISTORY…</div>

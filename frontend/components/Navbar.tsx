@@ -67,7 +67,7 @@ export default function Navbar() {
         {loggedIn ? (
           <>
             <Link className="nav-signup" href="/dashboard">Dashboard</Link>
-            <Link className="nav-signup nav-chat-cta" href="/dashboard/chat/new">Chat</Link>
+            <Link className="nav-signup nav-chat-cta" href="/dashboard/chat/new" prefetch={true}>Chat</Link>
           </>
         ) : (
           <Link className="nav-signup" href="/signup">Sign up</Link>
