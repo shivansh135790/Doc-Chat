@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -14,9 +15,19 @@ class Base(DeclarativeBase):
 def normalize_database_url(raw_url: str) -> str:
     url = raw_url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
-        return "postgresql+psycopg2://" + url[len("postgres://") :]
-    if url.startswith("postgresql://"):
-        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+        url = "postgresql+psycopg2://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql://") :]
+
+    # Strip channel_binding query param for broad libpq/psycopg2 compatibility on serverless runtimes.
+    if url.startswith("postgresql+psycopg2://") and "channel_binding=" in url:
+        parts = urlsplit(url)
+        filtered_query = [
+            (k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "channel_binding"
+        ]
+        url = urlunsplit(
+            (parts.scheme, parts.netloc, parts.path, urlencode(filtered_query), parts.fragment)
+        )
     return url
 
 
@@ -25,7 +36,7 @@ def build_engine(database_url: str | None = None) -> Engine:
     connect_args: dict[str, Any] = {}
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
-    return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args=connect_args)
 
 
 engine = build_engine()

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -15,6 +17,8 @@ from app.chat.routes import router as chat_router
 from app.config import get_settings
 from app.database import init_db
 from app.documents.routes import router as documents_router
+
+logger = logging.getLogger(__name__)
 
 
 class SlidingWindowRateLimiter:
@@ -44,10 +48,19 @@ def create_app(*, init_database: bool = True) -> FastAPI:
         window_seconds=settings.rate_limit_window_seconds,
     )
 
+    startup_error: str | None = None
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        nonlocal startup_error
         if init_database:
-            init_db()
+            try:
+                init_db()
+                startup_error = None
+            except Exception as exc:
+                safe_msg = re.sub(r"://[^@\s]+@", "://***@", str(exc)).splitlines()[0][:240]
+                startup_error = f"{type(exc).__name__}: {safe_msg}"
+                logger.exception("Database initialization failed during startup")
         yield
 
     app = FastAPI(
@@ -80,6 +93,8 @@ def create_app(*, init_database: bool = True) -> FastAPI:
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:
+        if startup_error is not None:
+            return {"status": "degraded", "detail": startup_error}
         return {"status": "ok"}
 
     app.include_router(auth_router)
