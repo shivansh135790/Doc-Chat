@@ -1,6 +1,10 @@
 import { getAuthToken } from "@/lib/auth";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const DEFAULT_API_URL =
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:8000"
+    : "https://doc-chat-7o4t.vercel.app";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/$/, "");
 
 type ApiErrorPayload = { detail?: string | { msg?: string }[]; message?: string };
 export type AuthResponse = { access_token?: string; token?: string; token_type?: string };
