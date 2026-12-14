@@ -94,6 +94,18 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
   }, []);
 
   useEffect(() => {
+    if (!hasAuthToken()) return;
+    listDocuments()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res.documents;
+        setDocuments(list.filter((doc) => doc.status === "READY"));
+      })
+      .catch(() => {
+        // Non-fatal: chat still works without the topbar document list.
+      });
+  }, []);
+
+  useEffect(() => {
     if (!hasAuthToken()) {
       router.replace("/login");
       return;
@@ -110,14 +122,6 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
     }
 
     void loadHistory();
-    listDocuments()
-      .then((res) => {
-        const list = Array.isArray(res) ? res : res.documents;
-        setDocuments(list.filter((doc) => doc.status === "READY"));
-      })
-      .catch(() => {
-        // Non-fatal: chat still works without the topbar document list.
-      });
 
     if (conversationId === "new") {
       setMessages([]);

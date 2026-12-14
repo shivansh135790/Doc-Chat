@@ -5,6 +5,7 @@ import math
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from functools import lru_cache
 
 from app.config import Settings, get_settings
 
@@ -81,14 +82,27 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
         return results
 
 
+@lru_cache(maxsize=4)
+def _cached_embedding_provider(
+    provider: str,
+    api_key: str,
+    model: str,
+    batch_size: int,
+    dim: int,
+) -> EmbeddingProvider:
+    if provider == "local":
+        return LocalHashEmbeddingProvider(dim=dim)
+    return OpenAIEmbeddingProvider(api_key=api_key, model=model, batch_size=batch_size)
+
+
 def build_embedding_provider(settings: Settings | None = None) -> EmbeddingProvider:
     cfg = settings or get_settings()
-    if cfg.embedding_provider == "local":
-        return LocalHashEmbeddingProvider(dim=cfg.embedding_dim)
-    return OpenAIEmbeddingProvider(
+    return _cached_embedding_provider(
+        provider=cfg.embedding_provider,
         api_key=cfg.openai_api_key,
         model=cfg.openai_embedding_model,
         batch_size=cfg.embedding_batch_size,
+        dim=cfg.embedding_dim,
     )
 
 

@@ -109,8 +109,13 @@ export default function FluidSimCanvas({ className = "" }: FluidSimCanvasProps) 
 
     let rafId = 0;
     let tick = 0;
+    let isVisible = true;
 
     const step = () => {
+      if (!isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
       tick += 0.014;
       // Gentle ambient ink drift so the canvas feels alive before pointer interaction.
       const ax = 0.68 + Math.cos(tick * 0.9) * 0.14;
@@ -156,10 +161,28 @@ export default function FluidSimCanvas({ className = "" }: FluidSimCanvasProps) 
       }
     };
 
+    const resumeIfNeeded = () => {
+      if (isVisible && !document.hidden && !rafId) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries.some((entry) => entry.isIntersecting);
+        resumeIfNeeded();
+      },
+      { threshold: 0 },
+    );
+    observer.observe(canvas);
+    document.addEventListener("visibilitychange", resumeIfNeeded);
+
     rafId = requestAnimationFrame(step);
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", resumeIfNeeded);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", resize);
     };

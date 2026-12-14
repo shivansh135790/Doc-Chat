@@ -123,9 +123,14 @@ export default function HalftoneShaderCanvas({ className = "" }: HalftoneShaderC
     window.addEventListener("resize", resize);
 
     let rafId = 0;
+    let isVisible = true;
     const startTime = performance.now();
 
     const render = (now: number) => {
+      if (!isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
       mouse.x += (mouse.tx - mouse.x) * 0.08;
       mouse.y += (mouse.ty - mouse.y) * 0.08;
 
@@ -155,10 +160,28 @@ export default function HalftoneShaderCanvas({ className = "" }: HalftoneShaderC
       }
     };
 
+    const resumeIfNeeded = () => {
+      if (isVisible && !document.hidden && !rafId) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries.some((entry) => entry.isIntersecting);
+        resumeIfNeeded();
+      },
+      { threshold: 0 },
+    );
+    observer.observe(canvas);
+    document.addEventListener("visibilitychange", resumeIfNeeded);
+
     rafId = requestAnimationFrame(render);
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", resumeIfNeeded);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", resize);
     };

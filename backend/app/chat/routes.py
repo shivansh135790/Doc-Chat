@@ -77,8 +77,7 @@ def _resolve_conversation(
         title=title or "New conversation",
     )
     db.add(conversation)
-    db.commit()
-    db.refresh(conversation)
+    db.flush()
     return conversation
 
 

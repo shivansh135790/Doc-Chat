@@ -6,6 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 
 from app.config import Settings, get_settings
 
@@ -254,26 +255,47 @@ class MockLLMProvider(LLMProvider):
             metrics.estimated_cost_usd = 0.0
 
 
-def build_llm_provider(settings: Settings | None = None) -> LLMProvider:
-    cfg = settings or get_settings()
-    if cfg.llm_provider == "mock":
+@lru_cache(maxsize=4)
+def _cached_llm_provider(
+    provider: str,
+    openai_api_key: str,
+    openai_model: str,
+    groq_api_key: str,
+    groq_model: str,
+    anthropic_api_key: str,
+    anthropic_model: str,
+) -> LLMProvider:
+    if provider == "mock":
         return MockLLMProvider()
-    if cfg.llm_provider == "groq":
+    if provider == "groq":
         return OpenAILLMProvider(
-            api_key=cfg.groq_api_key,
-            model=cfg.groq_chat_model,
+            api_key=groq_api_key,
+            model=groq_model,
             base_url="https://api.groq.com/openai/v1",
             api_key_env="GROQ_API_KEY",
             provider_name="groq",
         )
-    if cfg.llm_provider == "anthropic":
+    if provider == "anthropic":
         return AnthropicLLMProvider(
-            api_key=cfg.anthropic_api_key,
-            model=cfg.anthropic_chat_model,
+            api_key=anthropic_api_key,
+            model=anthropic_model,
         )
     return OpenAILLMProvider(
-        api_key=cfg.openai_api_key,
-        model=cfg.openai_chat_model,
+        api_key=openai_api_key,
+        model=openai_model,
+    )
+
+
+def build_llm_provider(settings: Settings | None = None) -> LLMProvider:
+    cfg = settings or get_settings()
+    return _cached_llm_provider(
+        provider=cfg.llm_provider,
+        openai_api_key=cfg.openai_api_key,
+        openai_model=cfg.openai_chat_model,
+        groq_api_key=cfg.groq_api_key,
+        groq_model=cfg.groq_chat_model,
+        anthropic_api_key=cfg.anthropic_api_key,
+        anthropic_model=cfg.anthropic_chat_model,
     )
 
 

@@ -186,6 +186,102 @@ def _keyword_search_postgres(
     ]
 
 
+def _hybrid_search_postgres(
+    db: Session,
+    user_id: int,
+    query_embedding: list[float],
+    question: str,
+    limit: int,
+    document_id: int | None = None,
+) -> tuple[list[RetrievedChunk], list[RetrievedChunk]]:
+    """Run vector similarity + full-text search in a single Postgres CTE round-trip."""
+    vector_literal = "[" + ",".join(f"{v:.8f}" for v in query_embedding) + "]"
+    doc_filter = "AND c.document_id = :document_id" if document_id is not None else ""
+    sql = text(
+        f"""
+        WITH vec AS (
+            SELECT
+                'vec' AS src,
+                c.id AS chunk_id,
+                c.document_id AS document_id,
+                d.filename AS document_name,
+                c.page_number AS page_number,
+                c.content AS content,
+                1 - (c.embedding <=> CAST(:query_vec AS vector)) AS score
+            FROM chunks c
+            JOIN documents d ON d.id = c.document_id
+            WHERE c.user_id = :user_id
+              AND d.user_id = :user_id
+              AND d.status = 'READY'
+              {doc_filter}
+            ORDER BY c.embedding <=> CAST(:query_vec AS vector) ASC
+            LIMIT :limit
+        ),
+        kw AS (
+            SELECT
+                'kw' AS src,
+                c.id AS chunk_id,
+                c.document_id AS document_id,
+                d.filename AS document_name,
+                c.page_number AS page_number,
+                c.content AS content,
+                ts_rank_cd(to_tsvector('english', c.content), plainto_tsquery('english', :query)) AS score
+            FROM chunks c
+            JOIN documents d ON d.id = c.document_id
+            WHERE c.user_id = :user_id
+              AND d.user_id = :user_id
+              AND d.status = 'READY'
+              {doc_filter}
+              AND to_tsvector('english', c.content) @@ plainto_tsquery('english', :query)
+            ORDER BY score DESC
+            LIMIT :limit
+        )
+        SELECT * FROM vec
+        UNION ALL
+        SELECT * FROM kw
+        """
+    )
+    params: dict[str, Any] = {
+        "user_id": user_id,
+        "query_vec": vector_literal,
+        "query": question,
+        "limit": limit,
+    }
+    if document_id is not None:
+        params["document_id"] = document_id
+
+    rows = db.execute(sql, params).mappings().all()
+    vec_results: list[RetrievedChunk] = []
+    kw_results: list[RetrievedChunk] = []
+    for row in rows:
+        score = float(row["score"])
+        if row["src"] == "vec":
+            vec_results.append(
+                RetrievedChunk(
+                    chunk_id=int(row["chunk_id"]),
+                    document_id=int(row["document_id"]),
+                    document_name=str(row["document_name"]),
+                    page_number=int(row["page_number"]),
+                    content=str(row["content"]),
+                    vector_score=score,
+                    combined_score=score,
+                )
+            )
+        else:
+            kw_results.append(
+                RetrievedChunk(
+                    chunk_id=int(row["chunk_id"]),
+                    document_id=int(row["document_id"]),
+                    document_name=str(row["document_name"]),
+                    page_number=int(row["page_number"]),
+                    content=str(row["content"]),
+                    keyword_score=score,
+                    combined_score=score,
+                )
+            )
+    return vec_results, kw_results
+
+
 def _load_user_chunks_python(
     db: Session,
     user_id: int,
@@ -319,24 +415,24 @@ def retrieve_relevant_chunks(
 
     dialect_name = db.get_bind().dialect.name
     if dialect_name == "postgresql":
-        vector_candidates = _vector_search_postgres(
-            db=db,
-            user_id=user_id,
-            query_embedding=query_embedding,
-            limit=cand_k,
-            document_id=document_id,
-        )
-        keyword_candidates = (
-            _keyword_search_postgres(
+        if use_hybrid:
+            vector_candidates, keyword_candidates = _hybrid_search_postgres(
                 db=db,
                 user_id=user_id,
+                query_embedding=query_embedding,
                 question=question,
                 limit=cand_k,
                 document_id=document_id,
             )
-            if use_hybrid
-            else []
-        )
+        else:
+            vector_candidates = _vector_search_postgres(
+                db=db,
+                user_id=user_id,
+                query_embedding=query_embedding,
+                limit=cand_k,
+                document_id=document_id,
+            )
+            keyword_candidates = []
     else:
         rows = _load_user_chunks_python(db=db, user_id=user_id, document_id=document_id)
         if not rows:
