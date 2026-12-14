@@ -27,10 +27,23 @@ export default function HoverPreview({ active }: HoverPreviewProps) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const onPointerMove = (event: PointerEvent) => {
-      const offsetX = event.clientX + 26 + 270 > window.innerWidth ? -296 : 26;
-      const offsetY = event.clientY + 24 + 170 > window.innerHeight ? -180 : 20;
-      posRef.current.tx = event.clientX + offsetX;
-      posRef.current.ty = event.clientY + offsetY;
+      const cardW = card.offsetWidth || 268;
+      const cardH = card.offsetHeight || 200;
+      const pad = 14;
+
+      let targetX = event.clientX + 24;
+      if (targetX + cardW + pad > window.innerWidth) {
+        targetX = event.clientX - cardW - 24;
+      }
+
+      let targetY = event.clientY + 20;
+      if (targetY + cardH + pad > window.innerHeight) {
+        targetY = event.clientY - cardH - 20;
+      }
+
+      posRef.current.tx = Math.max(pad, Math.min(window.innerWidth - cardW - pad, targetX));
+      posRef.current.ty = Math.max(pad, Math.min(window.innerHeight - cardH - pad, targetY));
+
       if (reducedMotion) {
         card.style.transform = `translate3d(${posRef.current.tx}px, ${posRef.current.ty}px, 0)`;
       }
