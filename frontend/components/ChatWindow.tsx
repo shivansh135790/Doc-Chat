@@ -254,7 +254,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
             ),
           );
         }
-        if (receivedConversationId && conversationIdRef.current === "new") {
+        if (!streamErrorMessage && receivedConversationId && conversationIdRef.current === "new") {
           conversationIdRef.current = receivedConversationId;
           router.replace(`/dashboard/chat/${encodeURIComponent(receivedConversationId)}`);
         }

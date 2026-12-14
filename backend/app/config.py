@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     openai_chat_model: str = "gpt-4o-mini"
     openai_embedding_model: str = "text-embedding-3-small"
     groq_api_key: str = ""
-    groq_chat_model: str = "llama-3.3-70b-versatile"
+    groq_chat_model: str = "llama-3.1-8b-instant"
     anthropic_api_key: str = ""
     anthropic_chat_model: str = "claude-3-5-sonnet-latest"
     embedding_dim: int = 1536

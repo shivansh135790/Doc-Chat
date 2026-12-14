@@ -74,6 +74,38 @@ class OpenAILLMProvider(LLMProvider):
 
         self._client = OpenAI(api_key=api_key, base_url=base_url)
         self.model_name = model
+        self._provider_name = provider_name
+
+    def _pick_fallback_model(self) -> str | None:
+        preferred = (
+            "llama-3.1-8b-instant",
+            "llama-3.3-70b-versatile",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3-32b",
+            "gemma2-9b-it",
+        )
+        from openai import OpenAIError
+
+        try:
+            available = [
+                m.id
+                for m in self._client.models.list().data
+                if not any(
+                    skip in m.id.lower()
+                    for skip in ("whisper", "tts", "guard", "playai", "embed", "audio", "safeguard")
+                )
+            ]
+        except OpenAIError:
+            return None
+        for candidate in preferred:
+            if candidate in available and candidate != self.model_name:
+                return candidate
+        for candidate in available:
+            if candidate != self.model_name:
+                return candidate
+        return None
 
     def stream_answer(
         self,
@@ -81,21 +113,43 @@ class OpenAILLMProvider(LLMProvider):
         user_prompt: str,
         metrics: GenerationMetrics | None = None,
     ) -> Iterator[str]:
+        from openai import NotFoundError
+
         start = time.perf_counter()
         prompt_tokens = estimate_tokens(system_prompt) + estimate_tokens(user_prompt)
         collected: list[str] = []
 
-        stream = self._client.chat.completions.create(
-            model=self.model_name,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-            stream=True,
-        )
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        try:
+            stream = self._client.chat.completions.create(
+                model=self.model_name,
+                messages=messages,  # type: ignore[arg-type]
+                temperature=0.1,
+                stream=True,
+            )
+        except NotFoundError:
+            fallback = self._pick_fallback_model()
+            if not fallback:
+                raise
+            logger.warning(
+                "Model %s not found on %s; falling back to %s",
+                self.model_name,
+                self._provider_name,
+                fallback,
+            )
+            self.model_name = fallback
+            stream = self._client.chat.completions.create(
+                model=self.model_name,
+                messages=messages,  # type: ignore[arg-type]
+                temperature=0.1,
+                stream=True,
+            )
         for chunk in stream:
-            delta = chunk.choices[0].delta.content if chunk.choices else None
+            choices = getattr(chunk, "choices", None)
+            delta = choices[0].delta.content if choices else None
             if delta:
                 collected.append(delta)
                 yield delta
