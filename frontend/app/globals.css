@@ -1075,24 +1075,7 @@ body {
 }
 
 
-/* Theme toggle, Upload ready CTA, Chat document filter, Starter chips & History delete */
-.nav-theme-toggle {
-  display: grid;
-  width: 48px;
-  height: 56px;
-  place-items: center;
-  border: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  transition: border-color 160ms ease, color 160ms ease;
-}
-
-.nav-theme-toggle:hover {
-  border-color: var(--pigment);
-  color: var(--pigment);
-}
-
+/* Upload ready CTA, Chat document filter, Starter chips & History delete */
 .upload-ready-row {
   display: flex;
   flex-wrap: wrap;
@@ -1190,10 +1173,6 @@ body {
 }
 
 @media (max-width: 760px) {
-  .nav-theme-toggle {
-    width: 42px;
-    height: 48px;
-  }
   .chat-doc-scope select {
     max-width: 130px;
   }
