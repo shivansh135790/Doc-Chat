@@ -5,5 +5,7 @@ import ChatWindow from "@/components/ChatWindow";
 
 export default function ChatPage() {
   const params = useParams<{ id: string }>();
-  return <ChatWindow conversationId={params.id} />;
+  const rawId = params?.id;
+  const conversationId = typeof rawId === "string" && rawId ? rawId : "new";
+  return <ChatWindow conversationId={conversationId} />;
 }

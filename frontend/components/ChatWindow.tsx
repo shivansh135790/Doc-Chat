@@ -84,7 +84,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
     setHistoryLoading(true);
     try {
       const response = await listConversations();
-      setConversations(Array.isArray(response) ? response : response.conversations);
+      setConversations(Array.isArray(response) ? response : (response?.conversations ?? []));
       setHistoryError("");
     } catch (loadError) {
       setHistoryError(loadError instanceof ApiError ? loadError.message : "Could not load chat history.");
@@ -97,7 +97,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
     if (!hasAuthToken()) return;
     listDocuments()
       .then((res) => {
-        const list = Array.isArray(res) ? res : res.documents;
+        const list = Array.isArray(res) ? res : (res?.documents ?? []);
         setDocuments(list.filter((doc) => doc.status === "READY"));
       })
       .catch(() => {
@@ -213,7 +213,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
             (typeof event.data === "string" ? event.data : undefined) ??
             nestedData?.token ??
             nestedData?.content;
-          if (token && name !== "sources" && event.type !== "sources" && event.type !== "done") {
+          if (typeof token === "string" && token.length > 0 && name !== "sources" && event.type !== "sources" && event.type !== "done") {
             queueToken(token, assistantIndex);
           }
           const sources =
@@ -222,7 +222,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
             nestedData?.sources ??
             nestedData?.citations ??
             (event.type === "sources" && Array.isArray(event.data) ? (event.data as CitationRecord[]) : undefined);
-          if (sources) receivedSources = sources;
+          if (Array.isArray(sources)) receivedSources = sources;
           if (event.conversation_id != null) receivedConversationId = String(event.conversation_id);
         };
 
