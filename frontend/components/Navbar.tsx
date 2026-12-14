@@ -23,8 +23,8 @@ export default function Navbar() {
       </button>
       <nav id="primary-navigation" className={`nav-links${menuOpen ? " is-open" : ""}`} aria-label="Primary navigation">
         <Link href="/how-it-works" onClick={() => setMenuOpen(false)}>How it works</Link>
-        <a href="#evaluation" onClick={() => setMenuOpen(false)}>Evaluation</a>
-        <a href="https://github.com" target="_blank" rel="noreferrer">GitHub</a>
+        <Link href="/evaluation" onClick={() => setMenuOpen(false)}>Evaluation</Link>
+        <a href="https://github.com/zaptox369/Doc-Chat" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
       <div className="nav-actions">
         <Link className="nav-signup" href="/signup">Sign up</Link>

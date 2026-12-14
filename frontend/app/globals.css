@@ -875,3 +875,146 @@ body {
     display: none;
   }
 }
+
+
+/* Password show/hide eye button */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  padding-right: 46px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-left: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  color: var(--pigment);
+}
+
+/* Dedicated /evaluation page */
+.eval-page {
+  width: min(100%, 1280px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 136px clamp(24px, 7vw, 96px) 88px;
+}
+
+.eval-page-intro {
+  max-width: 720px;
+}
+
+.eval-page-intro h1 {
+  margin: 14px 0 0;
+  font: clamp(46px, 6.2vw, 78px)/0.96 var(--font-instrument-serif), serif;
+  letter-spacing: -0.015em;
+}
+
+.eval-page-intro h1 em {
+  color: var(--pigment);
+  font-weight: 400;
+}
+
+.eval-page-intro > p:last-child {
+  margin: 20px 0 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.eval-page-intro code {
+  color: var(--pigment);
+  font-family: var(--font-azeret-mono), monospace;
+}
+
+.eval-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 48px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.eval-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 20px;
+  border-right: 1px solid var(--hairline);
+}
+
+.eval-stat:first-child {
+  padding-left: 0;
+}
+
+.eval-stat:last-child {
+  border-right: 0;
+}
+
+.eval-stat span {
+  color: var(--pigment);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+}
+
+.eval-stat strong {
+  color: var(--ink);
+  font: clamp(32px, 3.6vw, 48px)/1 var(--font-instrument-serif), serif;
+  font-weight: 400;
+}
+
+.eval-stat small {
+  color: var(--muted);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+}
+
+.eval-page-table-wrap .evaluation-section {
+  padding: 56px 0;
+}
+
+.eval-methodology {
+  margin-top: 16px;
+}
+
+.eval-methodology h2 {
+  margin: 12px 0 28px;
+  font: clamp(32px, 4vw, 50px)/1 var(--font-instrument-serif), serif;
+  letter-spacing: -0.015em;
+}
+
+@media (max-width: 760px) {
+  .eval-page {
+    padding: 112px 20px 64px;
+  }
+  .eval-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eval-stat {
+    padding: 18px 12px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .eval-stat:nth-child(even) {
+    border-right: 0;
+  }
+  .eval-stat:nth-child(odd) {
+    padding-left: 0;
+  }
+}
