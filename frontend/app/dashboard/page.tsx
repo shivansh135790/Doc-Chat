@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import UploadBox from "@/components/UploadBox";
@@ -58,7 +59,10 @@ export default function DashboardPage() {
       <main className="dashboard-page">
         <header className="dashboard-heading">
           <div><p className="section-kicker">DOCCHAT / WORKSPACE</p><h1>Your documents.</h1><p>Upload a PDF, then ask it anything.</p></div>
-          <button className="dashboard-logout" type="button" onClick={logOut}>Log out</button>
+          <div className="dashboard-heading-actions">
+            <Link className="button button-primary" href="/dashboard/chat/new">Ask a question →</Link>
+            <button className="dashboard-logout" type="button" onClick={logOut}>Log out</button>
+          </div>
         </header>
         <UploadBox onUploaded={handleUploaded} />
         {pageError && state === "error" && <p className="dashboard-error" role="alert">{pageError}</p>}

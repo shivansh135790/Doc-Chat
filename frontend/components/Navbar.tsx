@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { hasAuthToken } from "@/lib/auth";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
+
+  useEffect(() => {
+    setLoggedIn(hasAuthToken());
+  }, []);
 
   return (
     <header className="site-nav">
@@ -27,7 +33,14 @@ export default function Navbar() {
         <a href="https://github.com/zaptox369/Doc-Chat" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
       <div className="nav-actions">
-        <Link className="nav-signup" href="/signup">Sign up</Link>
+        {loggedIn ? (
+          <>
+            <Link className="nav-signup" href="/dashboard">Dashboard</Link>
+            <Link className="nav-signup nav-chat-cta" href="/dashboard/chat/new">Chat</Link>
+          </>
+        ) : (
+          <Link className="nav-signup" href="/signup">Sign up</Link>
+        )}
       </div>
     </header>
   );
