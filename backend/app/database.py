@@ -11,8 +11,17 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_database_url(raw_url: str) -> str:
+    url = raw_url.strip().strip('"').strip("'")
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
 def build_engine(database_url: str | None = None) -> Engine:
-    url = database_url or get_settings().database_url
+    url = normalize_database_url(database_url or get_settings().database_url)
     connect_args: dict[str, Any] = {}
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
