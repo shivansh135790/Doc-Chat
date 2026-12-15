@@ -31,10 +31,12 @@ type StreamEvent = {
   [key: string]: unknown;
 };
 
-const STARTER_PROMPTS = [
-  "Summarize the main concepts with page numbers.",
-  "List the key definitions and terms covered in these documents.",
-  "What are the most important comparisons or takeaways?",
+const GREETING_PROMPTS = [
+  "How was your day?",
+  "What's on your mind today?",
+  "What would you like to explore?",
+  "Ready to dive into your notes?",
+  "Ask anything — I'll find the exact page.",
 ];
 
 function normalizeMessage(value: ChatMessageRecord): ChatMessageRecord {
@@ -73,6 +75,8 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
   const [streaming, setStreaming] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [greetingKicker, setGreetingKicker] = useState("ASK YOUR DOCUMENTS");
+  const [greetingIndex, setGreetingIndex] = useState(0);
   const conversationIdRef = useRef(conversationId);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -91,6 +95,22 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
     } finally {
       setHistoryLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour <= 11) setGreetingKicker("GOOD MORNING / DOCCHAT");
+    else if (hour >= 12 && hour <= 16) setGreetingKicker("GOOD AFTERNOON / DOCCHAT");
+    else if (hour >= 17 && hour <= 21) setGreetingKicker("GOOD EVENING / DOCCHAT");
+    else setGreetingKicker("LATE NIGHT SESSION / DOCCHAT");
+
+    setGreetingIndex(Math.floor(Math.random() * GREETING_PROMPTS.length));
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const interval = window.setInterval(() => {
+      setGreetingIndex((current) => (current + 1) % GREETING_PROMPTS.length);
+    }, 4200);
+    return () => window.clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -379,24 +399,11 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
             <div className="chat-loading" aria-busy="true">LOADING CONVERSATION…</div>
           ) : messages.length === 0 ? (
             <div className="chat-empty">
-              <p className="section-kicker">ASK YOUR DOCUMENTS</p>
-              <h1>What would you like to know?</h1>
-              <p>Answers are grounded in your uploaded PDFs and include page citations.</p>
-              <div className="chat-starters" role="group" aria-label="Suggested starter questions">
-                {STARTER_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className="chat-starter-chip"
-                    onClick={() => {
-                      atBottomRef.current = true;
-                      void runQuestion(prompt);
-                    }}
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
+              <p className="section-kicker">{greetingKicker}</p>
+              <h1 key={greetingIndex} className="chat-greeting-heading">
+                {GREETING_PROMPTS[greetingIndex]}
+              </h1>
+              <p>Your uploaded PDFs are ready. Answers stream live with exact page citations.</p>
             </div>
           ) : (
             <div className="message-column">

@@ -523,6 +523,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .stream-caret { display: none; animation: none; }
   .chat-sidebar { transition: none; }
+  .chat-greeting-heading { animation: none; }
 }
 
 
@@ -1138,28 +1139,19 @@ body {
   outline: none;
 }
 
-.chat-starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 26px;
-  max-width: 680px;
+.chat-greeting-heading {
+  animation: chat-greeting-in 480ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.chat-starter-chip {
-  padding: 10px 14px;
-  border: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--ink-secondary);
-  font: 10px/1.5 var(--font-azeret-mono), monospace;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 160ms ease, color 160ms ease;
-}
-
-.chat-starter-chip:hover {
-  border-color: var(--pigment);
-  color: var(--pigment);
+@keyframes chat-greeting-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .chat-history-item {
