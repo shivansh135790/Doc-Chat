@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ApiError, FeedbackKind, submitFeedback } from "@/lib/api";
 
 export default function FooterSupportFeedback() {
@@ -18,6 +19,8 @@ export default function FooterSupportFeedback() {
 
   useEffect(() => {
     if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const focusTimer = window.setTimeout(() => {
       messageRef.current?.focus();
     }, 20);
@@ -30,6 +33,7 @@ export default function FooterSupportFeedback() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      document.body.style.overflow = previousOverflow;
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
     };
@@ -107,7 +111,7 @@ export default function FooterSupportFeedback() {
         </a>
       </div>
 
-      {open && (
+      {open && typeof document !== "undefined" && createPortal((
         <div
           className="feedback-backdrop"
           onClick={(e) => {
@@ -267,7 +271,7 @@ export default function FooterSupportFeedback() {
             )}
           </section>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
