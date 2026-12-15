@@ -1140,7 +1140,7 @@ body {
 }
 
 .chat-greeting-heading {
-  animation: chat-greeting-in 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: chat-greeting-in 650ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes chat-greeting-in {

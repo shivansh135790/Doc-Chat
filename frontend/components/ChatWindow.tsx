@@ -109,7 +109,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = window.setInterval(() => {
       setGreetingIndex((current) => (current + 1) % GREETING_PROMPTS.length);
-    }, 4200);
+    }, 5000);
     return () => window.clearInterval(interval);
   }, []);
 
