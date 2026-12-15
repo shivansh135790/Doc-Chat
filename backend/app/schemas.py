@@ -80,3 +80,23 @@ class ConversationResponse(BaseModel):
 
 class ConversationDetailResponse(ConversationResponse):
     messages: list[MessageResponse] = Field(default_factory=list)
+
+
+# --- Support & Feedback ---
+FeedbackKind = Literal["support", "feedback"]
+
+
+class FeedbackRequest(BaseModel):
+    kind: FeedbackKind
+    email: EmailStr | None = None
+    message: str = Field(min_length=5, max_length=2000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+
+class FeedbackResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    status: str = "received"
+    created_at: datetime

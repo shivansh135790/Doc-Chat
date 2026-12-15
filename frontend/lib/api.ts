@@ -183,3 +183,24 @@ export async function startChat(
   if (!response.body) throw new ApiError("The chat response did not include a stream.", response.status);
   return response;
 }
+
+export type FeedbackKind = "support" | "feedback";
+export type FeedbackPayload = {
+  kind: FeedbackKind;
+  email?: string | null;
+  message: string;
+  rating?: number | null;
+};
+export type FeedbackResponse = {
+  id: number;
+  kind: string;
+  status: string;
+  created_at: string;
+};
+
+export function submitFeedback(payload: FeedbackPayload): Promise<FeedbackResponse> {
+  return apiFetch<FeedbackResponse>("/feedback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

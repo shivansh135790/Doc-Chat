@@ -1,4 +1,5 @@
 import Link from "next/link";
+import FooterSupportFeedback from "@/components/FooterSupportFeedback";
 import HalftoneShaderCanvas from "@/components/effects/HalftoneShaderCanvas";
 import MaskReveal from "@/components/effects/MaskReveal";
 import RippleSurface from "@/components/effects/RippleSurface";
@@ -25,7 +26,10 @@ export default function CloseSection() {
           </RippleSurface>
         </div>
       </div>
-      <div className="close-stack"><span>NEXT.JS</span><i /> <span>FASTAPI</span><i /> <span>POSTGRESQL + PGVECTOR</span></div>
+      <div className="close-meta-bar">
+        <div className="close-stack"><span>NEXT.JS</span><i /> <span>FASTAPI</span><i /> <span>POSTGRESQL + PGVECTOR</span></div>
+        <FooterSupportFeedback />
+      </div>
       <div className="close-wordmark" aria-hidden="true">DocChat</div>
     </footer>
   );

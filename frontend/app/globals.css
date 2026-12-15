@@ -1189,3 +1189,220 @@ body {
     max-width: 130px;
   }
 }
+
+
+/* Footer Support & Feedback bar + Modal */
+.close-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  padding: 14px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.close-meta-bar .close-stack {
+  padding: 0;
+  border-top: 0;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 13px;
+}
+
+.footer-links i {
+  width: 3px;
+  height: 3px;
+  background: var(--pigment);
+}
+
+.footer-link-btn {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: 9px var(--font-azeret-mono), monospace;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.footer-link-btn:hover {
+  color: var(--pigment);
+}
+
+.feedback-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(12, 11, 10, 0.76);
+  backdrop-filter: blur(6px);
+}
+
+.feedback-modal {
+  width: min(100%, 480px);
+  max-height: calc(100svh - 40px);
+  overflow-y: auto;
+  padding: 26px;
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.feedback-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.feedback-modal-head h3 {
+  margin: 10px 0 0;
+  font: 34px/1 var(--font-instrument-serif), serif;
+  letter-spacing: -0.015em;
+}
+
+.feedback-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.feedback-close:hover {
+  border-color: var(--pigment);
+  color: var(--pigment);
+}
+
+.feedback-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 22px 0 20px;
+  border: 1px solid var(--hairline);
+}
+
+.feedback-tabs button {
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 9px var(--font-azeret-mono), monospace;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.feedback-tabs button.is-active {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.feedback-form {
+  display: grid;
+  gap: 18px;
+}
+
+.feedback-form textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font: 12px/1.6 var(--font-azeret-mono), monospace;
+  resize: vertical;
+}
+
+.feedback-form textarea:focus {
+  border-color: var(--pigment);
+  outline: 1px solid var(--pigment);
+  outline-offset: 2px;
+}
+
+.feedback-rating-label {
+  color: var(--ink);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.feedback-rating {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.feedback-rating button {
+  height: 40px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: 11px var(--font-azeret-mono), monospace;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.feedback-rating button:hover {
+  border-color: var(--pigment);
+  color: var(--pigment);
+}
+
+.feedback-rating button.is-selected {
+  border-color: var(--pigment);
+  background: var(--pigment);
+  color: var(--ground);
+}
+
+.feedback-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.feedback-submit-row .auth-submit {
+  padding: 0 20px;
+}
+
+.feedback-issue-link {
+  color: var(--muted);
+  font: 9px var(--font-azeret-mono), monospace;
+  letter-spacing: 0.1em;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.feedback-issue-link:hover {
+  color: var(--pigment);
+}
+
+.feedback-success {
+  padding: 16px 0 4px;
+}
+
+.feedback-success p {
+  margin: 0 0 22px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.feedback-success-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
