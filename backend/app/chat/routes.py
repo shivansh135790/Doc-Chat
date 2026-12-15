@@ -118,7 +118,7 @@ def chat(
         ).all()
         recent_history = [(m.role, m.content) for m in reversed(prior_rows)]
 
-    is_overview = is_broad_document_query(question)
+    is_overview = is_broad_document_query(question, has_history=bool(recent_history))
     last_user_question = next(
         (content for role, content in reversed(recent_history) if role == "user"),
         None,

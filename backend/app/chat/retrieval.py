@@ -18,22 +18,110 @@ BROAD_QUERY_PATTERN = re.compile(
     r"\b("
     r"summarize|summary|overview|tl;?dr|recap|gist|brief"
     r"|key\s?points?|main\s+(?:points?|ideas?|concepts?|topics?)"
-    r"|important\s+(?:points?|topics?|concepts?)|highlights?|takeaways?|bullet\s+points?"
+    r"|important\s+(?:points?|topics?|concepts?|questions?|q\s*&\s*a)|highlights?|takeaways?|bullet\s+points?"
     r"|study\s+guide|revision\s+notes|cheat\s+sheet|outline|table\s+of\s+contents|all\s+topics"
-    r"|list\s+(?:all|the)\s+(?:topics|concepts|definitions|terms|formulas|points)"
-    r"|what\s+(?:is|are)\s+(?:this|the)\s+(?:pdf|doc|document|file|notes?)\s+about"
-    r"|what\s+does\s+(?:this|the)\s+(?:pdf|doc|document|file|notes?)\s+cover"
-    r"|explain\s+(?:the\s+)?(?:whole|entire|full)\s+(?:pdf|doc|document|notes?)"
-    r"|everything\s+(?:in|from|about)\s+(?:this|the)\s+(?:pdf|doc|document|notes?)"
+    r"|list\s+(?:all|the)\s+(?:topics|concepts|definitions|terms|formulas|points|questions)"
+    r"|tell\s+(?:me\s+)?about\s+(?:(?:this|the|these|there|their|uploaded)\s+)*(?:pdf|pdfs|doc|docs|document|documents|file|files|notes?|module|chapter)"
+    r"|(?:explain|describe|cover|break\s+down)\s+(?:(?:this|the|these|there|their|whole|entire|full)\s+)*(?:pdf|pdfs|doc|docs|document|documents|file|files|notes?|module|chapter)"
+    r"|what\s*(?:'s|s|\s+is|\s+are)\s+in\s+(?:this|the|here|it|there|these|pdf|pdfs|doc|docs|document|documents|file|files|notes?)"
+    r"|what\s+(?:is|are)\s+(?:this|these)\s+(?:about|covering|explaining)"
+    r"|what\s+(?:is|are)\s+(?:this|the|these|there|their)\s+(?:pdf|pdfs|doc|docs|document|documents|file|files|notes?)\s+(?:about|covering|explaining)"
+    r"|what\s+does\s+(?:this|the)\s+(?:pdf|pdfs|doc|docs|document|documents|file|files|notes?)\s+(?:say|cover|contain|explain|mean)"
+    r"|everything\s+(?:in|from|about)\s+(?:this|the)\s+(?:pdf|pdfs|doc|docs|document|documents|notes?)"
     r")\b",
     flags=re.IGNORECASE,
+)
+EXPLICIT_DOC_WORDS = frozenset(
+    {
+        "pdf",
+        "pdfs",
+        "doc",
+        "docs",
+        "document",
+        "documents",
+        "file",
+        "files",
+        "note",
+        "notes",
+    }
+)
+GENERIC_DOC_ANCHOR_WORDS = EXPLICIT_DOC_WORDS | frozenset(
+    {
+        "tell",
+        "explain",
+        "describe",
+        "summarize",
+        "summary",
+        "overview",
+        "recap",
+        "gist",
+        "brief",
+        "elaborate",
+        "clarify",
+        "topics",
+        "points",
+        "contents",
+        "inside",
+    }
+)
+GENERIC_DOC_QUERY_WORDS = GENERIC_DOC_ANCHOR_WORDS | frozenset(
+    {
+        "about",
+        "me",
+        "more",
+        "on",
+        "of",
+        "in",
+        "this",
+        "that",
+        "the",
+        "these",
+        "those",
+        "there",
+        "their",
+        "here",
+        "it",
+        "is",
+        "are",
+        "was",
+        "what",
+        "whats",
+        "s",
+        "whole",
+        "entire",
+        "full",
+        "all",
+        "everything",
+        "anything",
+        "please",
+        "pls",
+        "plz",
+        "can",
+        "you",
+        "give",
+        "a",
+        "an",
+        "to",
+        "for",
+        "from",
+        "uploaded",
+    }
 )
 logger = logging.getLogger(__name__)
 
 
-def is_broad_document_query(question: str) -> bool:
-    """Return True when the user asks for a document-wide summary, outline, or key points."""
-    return bool(BROAD_QUERY_PATTERN.search(question))
+def is_broad_document_query(question: str, has_history: bool = False) -> bool:
+    """Return True when the user asks for a document-wide summary, outline, or overview."""
+    if BROAD_QUERY_PATTERN.search(question):
+        return True
+    tokens = WORD_PATTERN.findall(question.lower())
+    if (
+        1 <= len(tokens) <= 6
+        and all(token in GENERIC_DOC_QUERY_WORDS for token in tokens)
+        and any(token in GENERIC_DOC_ANCHOR_WORDS for token in tokens)
+    ):
+        return not has_history or any(token in EXPLICIT_DOC_WORDS for token in tokens)
+    return False
 STOPWORDS = frozenset(
     {
         "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",

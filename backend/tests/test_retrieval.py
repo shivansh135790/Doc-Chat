@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.auth.utils import hash_password
-from app.chat.retrieval import retrieve_relevant_chunks
+from app.chat.retrieval import is_broad_document_query, retrieve_relevant_chunks
 from app.documents.ingestion import ingest_pdf_document
 from app.models import User
 from app.services.embeddings import LocalHashEmbeddingProvider
@@ -93,4 +93,51 @@ def test_broad_summary_query_spans_all_pages(db_session: Session) -> None:
     )
     assert offtopic_grounded is False
     assert offtopic_chunks == []
+
+
+def test_casual_and_typo_overview_queries_and_followup_separation(
+    db_session: Session,
+) -> None:
+    assert is_broad_document_query("tell about") is True
+    assert is_broad_document_query("tell about there pdf") is True
+    assert is_broad_document_query("tell about there pdf", has_history=True) is True
+    assert is_broad_document_query("explain pdf") is True
+    assert is_broad_document_query("whats in here") is True
+    assert is_broad_document_query("important questions") is True
+    assert is_broad_document_query("Explain more about it", has_history=True) is False
+    assert (
+        is_broad_document_query("What is the recipe for chocolate lava cake?") is False
+    )
+
+    provider = LocalHashEmbeddingProvider(dim=256)
+    user = User(email="casual-overview@test.local", hashed_password=hash_password("password123"))
+    db_session.add(user)
+    db_session.commit()
+
+    pdf_bytes = make_pdf_bytes(
+        [
+            "Page 1 covers circuit switching fundamentals.",
+            "Page 2 explains datagram packet switching.",
+            "Page 3 compares virtual-circuit delays.",
+            "Page 4 summarizes crossbar switch fabrics.",
+        ]
+    )
+    document = ingest_pdf_document(
+        db_session,
+        user.id,
+        "module-notes.pdf",
+        pdf_bytes,
+        embedding_provider=provider,
+    )
+
+    chunks, grounded = retrieve_relevant_chunks(
+        db=db_session,
+        user_id=user.id,
+        question="tell about there pdf",
+        embedding_provider=provider,
+        document_id=document.id,
+        top_k=5,
+    )
+    assert grounded is True
+    assert {chunk.page_number for chunk in chunks} == {1, 2, 3, 4}
 
