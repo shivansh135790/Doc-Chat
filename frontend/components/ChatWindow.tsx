@@ -77,23 +77,26 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
   const [notice, setNotice] = useState("");
   const [greetingKicker, setGreetingKicker] = useState("ASK YOUR DOCUMENTS");
   const [greetingIndex, setGreetingIndex] = useState(0);
+  const [activeConversationId, setActiveConversationId] = useState(conversationId);
   const conversationIdRef = useRef(conversationId);
+  const hasLoadedHistoryRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const pendingTextRef = useRef("");
   const flushFrameRef = useRef<number | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    setHistoryLoading(true);
+  const loadHistory = useCallback(async (silent = false) => {
+    if (!silent) setHistoryLoading(true);
     try {
       const response = await listConversations();
       setConversations(Array.isArray(response) ? response : (response?.conversations ?? []));
       setHistoryError("");
+      hasLoadedHistoryRef.current = true;
     } catch (loadError) {
       setHistoryError(loadError instanceof ApiError ? loadError.message : "Could not load chat history.");
     } finally {
-      setHistoryLoading(false);
+      if (!silent) setHistoryLoading(false);
     }
   }, []);
 
@@ -131,8 +134,9 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
       return;
     }
 
-    // Keep ref strictly synced with the active route conversationId.
+    // Keep ref and active state strictly synced with the active route conversationId.
     conversationIdRef.current = conversationId;
+    setActiveConversationId(conversationId);
     setError("");
 
     const params = new URLSearchParams(window.location.search);
@@ -141,7 +145,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
       setSelectedDocId(Number(docParam));
     }
 
-    void loadHistory();
+    void loadHistory(hasLoadedHistoryRef.current);
 
     if (conversationId === "new") {
       setMessages([]);
@@ -280,9 +284,14 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
         }
         if (!streamErrorMessage && receivedConversationId && conversationIdRef.current === "new") {
           conversationIdRef.current = receivedConversationId;
-          router.replace(`/dashboard/chat/${encodeURIComponent(receivedConversationId)}`);
+          setActiveConversationId(receivedConversationId);
+          window.history.replaceState(
+            null,
+            "",
+            `/dashboard/chat/${encodeURIComponent(receivedConversationId)}`,
+          );
         }
-        void loadHistory();
+        void loadHistory(true);
       } catch (streamError) {
         if (!(streamError instanceof DOMException && streamError.name === "AbortError")) {
           setError(streamError instanceof ApiError ? streamError.message : "The answer could not be completed. Please try again.");
@@ -292,7 +301,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
         abortRef.current = null;
       }
     },
-    [loadHistory, messages.length, queueToken, router, selectedDocId],
+    [loadHistory, messages.length, queueToken, selectedDocId],
   );
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -310,8 +319,13 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
       setConversations((prev) => prev.filter((item) => String(item.id) !== String(id)));
       if (String(id) === conversationIdRef.current) {
         conversationIdRef.current = "new";
+        setActiveConversationId("new");
         setMessages([]);
-        router.replace("/dashboard/chat/new");
+        if (conversationId === "new") {
+          window.history.replaceState(null, "", "/dashboard/chat/new");
+        } else {
+          router.replace("/dashboard/chat/new");
+        }
       }
     } catch (delError) {
       setHistoryError(delError instanceof ApiError ? delError.message : "Could not delete conversation.");
@@ -339,7 +353,25 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
       <button className="chat-mobile-menu" type="button" aria-expanded={sidebarOpen} aria-controls="chat-history" onClick={() => setSidebarOpen((open) => !open)}>HISTORY</button>
       <aside id="chat-history" className={`chat-sidebar${sidebarOpen ? " is-open" : ""}`} aria-label="Conversation history">
         <Link className="chat-sidebar-brand" href="/dashboard">DocChat<span>.</span></Link>
-        <Link className="new-chat-link" href="/dashboard/chat/new" prefetch={true} onClick={() => setSidebarOpen(false)}>+ NEW QUESTION</Link>
+        <Link
+          className="new-chat-link"
+          href="/dashboard/chat/new"
+          prefetch={true}
+          onClick={() => {
+            setSidebarOpen(false);
+            if (conversationId === "new" && conversationIdRef.current !== "new") {
+              abortRef.current?.abort();
+              conversationIdRef.current = "new";
+              setActiveConversationId("new");
+              setMessages([]);
+              setError("");
+              setNotice("");
+              window.history.replaceState(null, "", "/dashboard/chat/new");
+            }
+          }}
+        >
+          + NEW QUESTION
+        </Link>
         <p className="chat-history-label">RECENT CONVERSATIONS</p>
         {historyLoading ? (
           <div className="history-loading">LOADING HISTORY…</div>
@@ -352,7 +384,7 @@ export default function ChatWindow({ conversationId }: ChatWindowProps) {
             {conversations.map((conversation) => (
               <div className="chat-history-item" key={conversation.id}>
                 <Link
-                  className={String(conversation.id) === conversationId ? "is-current" : ""}
+                  className={String(conversation.id) === activeConversationId ? "is-current" : ""}
                   href={`/dashboard/chat/${encodeURIComponent(String(conversation.id))}`}
                   onClick={() => setSidebarOpen(false)}
                 >
