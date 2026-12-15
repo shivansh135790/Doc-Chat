@@ -129,3 +129,75 @@ def test_groq_llm_provider_configuration() -> None:
     assert provider.model_name == "llama-3.3-70b-versatile"
     assert str(provider._client.base_url).startswith("https://api.groq.com/openai/v1")
 
+
+def test_chat_summary_and_followup_memory_and_offtopic_refusal(client: TestClient) -> None:
+    headers = signup_and_headers(client, "summary_chat@example.com")
+
+    pdf_bytes = make_pdf_bytes(
+        [
+            "Chapter 1 covers circuit switching and dedicated channel allocation.",
+            "Chapter 2 covers packet switching and store-and-forward routers.",
+            "Chapter 3 covers congestion control and TCP sliding windows.",
+        ]
+    )
+    upload = client.post(
+        "/documents/upload",
+        headers=headers,
+        files={"file": ("modules.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert upload.status_code == 201
+
+    # 1. Broad summary request spans all 3 pages and does not fall back.
+    summary_resp = client.post(
+        "/chat",
+        headers=headers,
+        json={"question": "Summarize this document and give key points", "conversation_id": None},
+    )
+    assert summary_resp.status_code == 200
+    summary_events = parse_sse_events(summary_resp.text)
+    summary_tokens = "".join(e["token"] for e in summary_events if e.get("type") == "token")
+    summary_sources = next(e for e in summary_events if e.get("type") == "sources")
+    assert summary_tokens != FALLBACK_ANSWER
+    assert [s["page_number"] for s in summary_sources["sources"]] == [1, 2, 3]
+    conv_id = summary_sources["conversation_id"]
+
+    # 2. Specific question followed by a short follow-up using conversation memory.
+    specific_resp = client.post(
+        "/chat",
+        headers=headers,
+        json={"question": "How does packet switching use routers?", "conversation_id": conv_id},
+    )
+    assert specific_resp.status_code == 200
+    specific_events = parse_sse_events(specific_resp.text)
+    specific_sources = next(e for e in specific_events if e.get("type") == "sources")
+    assert len(specific_sources["sources"]) >= 1
+
+    followup_resp = client.post(
+        "/chat",
+        headers=headers,
+        json={"question": "Explain more about it", "conversation_id": conv_id},
+    )
+    assert followup_resp.status_code == 200
+    followup_events = parse_sse_events(followup_resp.text)
+    followup_tokens = "".join(e["token"] for e in followup_events if e.get("type") == "token")
+    followup_sources = next(e for e in followup_events if e.get("type") == "sources")
+    assert followup_tokens != FALLBACK_ANSWER
+    assert len(followup_sources["sources"]) >= 1
+
+    # 3. Off-topic question even with a PDF uploaded triggers polite fallback and empty sources.
+    offtopic_resp = client.post(
+        "/chat",
+        headers=headers,
+        json={
+            "question": "What is the capital of Mars and how do I bake sourdough bread?",
+            "conversation_id": conv_id,
+        },
+    )
+    assert offtopic_resp.status_code == 200
+    offtopic_events = parse_sse_events(offtopic_resp.text)
+    offtopic_tokens = "".join(e["token"] for e in offtopic_events if e.get("type") == "token")
+    offtopic_sources = next(e for e in offtopic_events if e.get("type") == "sources")
+    assert offtopic_tokens == FALLBACK_ANSWER
+    assert offtopic_sources["sources"] == []
+
+

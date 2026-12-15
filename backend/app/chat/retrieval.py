@@ -14,7 +14,26 @@ from app.models import Chunk, Document
 from app.services.embeddings import EmbeddingProvider, build_embedding_provider
 
 WORD_PATTERN = re.compile(r"[a-z0-9]+")
+BROAD_QUERY_PATTERN = re.compile(
+    r"\b("
+    r"summarize|summary|overview|tl;?dr|recap|gist|brief"
+    r"|key\s?points?|main\s+(?:points?|ideas?|concepts?|topics?)"
+    r"|important\s+(?:points?|topics?|concepts?)|highlights?|takeaways?|bullet\s+points?"
+    r"|study\s+guide|revision\s+notes|cheat\s+sheet|outline|table\s+of\s+contents|all\s+topics"
+    r"|list\s+(?:all|the)\s+(?:topics|concepts|definitions|terms|formulas|points)"
+    r"|what\s+(?:is|are)\s+(?:this|the)\s+(?:pdf|doc|document|file|notes?)\s+about"
+    r"|what\s+does\s+(?:this|the)\s+(?:pdf|doc|document|file|notes?)\s+cover"
+    r"|explain\s+(?:the\s+)?(?:whole|entire|full)\s+(?:pdf|doc|document|notes?)"
+    r"|everything\s+(?:in|from|about)\s+(?:this|the)\s+(?:pdf|doc|document|notes?)"
+    r")\b",
+    flags=re.IGNORECASE,
+)
 logger = logging.getLogger(__name__)
+
+
+def is_broad_document_query(question: str) -> bool:
+    """Return True when the user asks for a document-wide summary, outline, or key points."""
+    return bool(BROAD_QUERY_PATTERN.search(question))
 STOPWORDS = frozenset(
     {
         "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
@@ -382,6 +401,52 @@ def rerank_chunks(
     return reranked[:top_k]
 
 
+def retrieve_document_overview_chunks(
+    db: Session,
+    user_id: int,
+    document_id: int | None = None,
+    max_chunks: int = 12,
+) -> list[RetrievedChunk]:
+    """Return evenly sampled chunks across all pages in page order for document-wide summaries."""
+    stmt = (
+        select(Chunk, Document.filename)
+        .join(Document, Document.id == Chunk.document_id)
+        .where(
+            Chunk.user_id == user_id,
+            Document.user_id == user_id,
+            Document.status == "READY",
+        )
+        .order_by(Chunk.document_id.asc(), Chunk.page_number.asc(), Chunk.id.asc())
+    )
+    if document_id is not None:
+        stmt = stmt.where(Chunk.document_id == document_id)
+
+    rows = db.execute(stmt).all()
+    if not rows or max_chunks < 1:
+        return []
+
+    total = len(rows)
+    if total <= max_chunks or max_chunks == 1:
+        selected = rows[:max_chunks]
+    else:
+        indices = [round(i * (total - 1) / (max_chunks - 1)) for i in range(max_chunks)]
+        selected = [rows[idx] for idx in dict.fromkeys(indices)]
+
+    return [
+        RetrievedChunk(
+            chunk_id=chunk.id,
+            document_id=chunk.document_id,
+            document_name=str(filename),
+            page_number=chunk.page_number,
+            content=chunk.content,
+            vector_score=1.0,
+            keyword_score=1.0,
+            combined_score=1.0,
+        )
+        for chunk, filename in selected
+    ]
+
+
 def retrieve_relevant_chunks(
     db: Session,
     user_id: int,
@@ -394,6 +459,7 @@ def retrieve_relevant_chunks(
     enable_reranking: bool | None = None,
     min_similarity_threshold: float | None = None,
     settings: Settings | None = None,
+    allow_overview: bool = True,
 ) -> tuple[list[RetrievedChunk], bool]:
     """
     Retrieve top-k grounded chunks strictly scoped to user_id.
@@ -409,6 +475,17 @@ def retrieve_relevant_chunks(
         if min_similarity_threshold is not None
         else cfg.min_similarity_threshold
     )
+
+    if allow_overview and is_broad_document_query(question):
+        overview_chunks = retrieve_document_overview_chunks(
+            db=db,
+            user_id=user_id,
+            document_id=document_id,
+            max_chunks=max(final_top_k, 12),
+        )
+        if overview_chunks:
+            return overview_chunks, True
+        return [], False
 
     provider = embedding_provider or build_embedding_provider(cfg)
     query_embedding = provider.embed_query(question)

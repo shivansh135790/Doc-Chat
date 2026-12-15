@@ -56,3 +56,41 @@ def test_retrieval_user_isolation_and_exact_page_ranking(db_session: Session) ->
     )
     assert leak_grounded is False
     assert leak_chunks == []
+
+
+def test_broad_summary_query_spans_all_pages(db_session: Session) -> None:
+    provider = LocalHashEmbeddingProvider(dim=256)
+    user = User(email="summary@test.local", hashed_password=hash_password("password123"))
+    db_session.add(user)
+    db_session.commit()
+
+    pdf_bytes = make_pdf_bytes(
+        [
+            "Page one introduces computer networks and switching fundamentals.",
+            "Page two details circuit switching with dedicated end-to-end paths.",
+            "Page three explains packet switching using statistical multiplexing.",
+            "Page four summarizes virtual circuit identifiers and datagram routing.",
+        ]
+    )
+    ingest_pdf_document(db_session, user.id, "networking.pdf", pdf_bytes, embedding_provider=provider)
+
+    chunks, grounded = retrieve_relevant_chunks(
+        db=db_session,
+        user_id=user.id,
+        question="Summarize this PDF and list all key points",
+        embedding_provider=provider,
+        top_k=5,
+    )
+    assert grounded is True
+    assert [c.page_number for c in chunks] == [1, 2, 3, 4]
+
+    offtopic_chunks, offtopic_grounded = retrieve_relevant_chunks(
+        db=db_session,
+        user_id=user.id,
+        question="Who won the 2026 FIFA World Cup?",
+        embedding_provider=provider,
+        top_k=5,
+    )
+    assert offtopic_grounded is False
+    assert offtopic_chunks == []
+

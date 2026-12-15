@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.utils import get_current_user
 from app.chat.prompts import FALLBACK_ANSWER, SYSTEM_PROMPT, build_user_prompt
-from app.chat.retrieval import retrieve_relevant_chunks
+from app.chat.retrieval import is_broad_document_query, retrieve_relevant_chunks
 from app.database import get_db
 from app.models import Conversation, Document, Message, User
 from app.schemas import ChatRequest, ConversationDetailResponse, ConversationResponse
@@ -96,6 +96,10 @@ def chat(
             detail="Question cannot be empty.",
         )
 
+    is_existing_conversation = (
+        payload.conversation_id is not None
+        and str(payload.conversation_id).strip() not in ("", "new")
+    )
     conversation = _resolve_conversation(
         db=db,
         user_id=current_user.id,
@@ -103,6 +107,37 @@ def chat(
         conversation_id=payload.conversation_id,
         document_id=payload.document_id,
     )
+
+    recent_history: list[tuple[str, str]] = []
+    if is_existing_conversation:
+        prior_rows = db.scalars(
+            select(Message)
+            .where(Message.conversation_id == conversation.id)
+            .order_by(Message.id.desc())
+            .limit(6)
+        ).all()
+        recent_history = [(m.role, m.content) for m in reversed(prior_rows)]
+
+    is_overview = is_broad_document_query(question)
+    last_user_question = next(
+        (content for role, content in reversed(recent_history) if role == "user"),
+        None,
+    )
+    is_repeat_of_last = (
+        last_user_question is not None
+        and " ".join(last_user_question.strip().lower().split())
+        == " ".join(question.lower().split())
+    )
+    is_followup = (
+        bool(recent_history)
+        and not is_overview
+        and not is_repeat_of_last
+        and len(question.split()) <= 8
+    )
+
+    retrieval_query = question
+    if is_followup and last_user_question:
+        retrieval_query = f"{last_user_question} {question}"
 
     user_message = Message(
         conversation_id=conversation.id,
@@ -113,10 +148,14 @@ def chat(
     db.add(user_message)
     db.commit()
 
-    cached = query_cache.get(
-        user_id=current_user.id,
-        question=question,
-        document_id=payload.document_id,
+    cached = (
+        None
+        if is_followup
+        else query_cache.get(
+            user_id=current_user.id,
+            question=question,
+            document_id=payload.document_id,
+        )
     )
 
     def event_stream() -> Iterator[str]:
@@ -155,9 +194,10 @@ def chat(
         chunks, is_grounded = retrieve_relevant_chunks(
             db=db,
             user_id=current_user.id,
-            question=question,
+            question=retrieval_query,
             embedding_provider=embedding_provider,
             document_id=payload.document_id,
+            allow_overview=is_overview,
         )
 
         if not is_grounded or not chunks:
@@ -191,7 +231,12 @@ def chat(
             return
 
         citations = [chunk.to_citation() for chunk in chunks]
-        user_prompt = build_user_prompt(question=question, chunks=chunks)
+        user_prompt = build_user_prompt(
+            question=question,
+            chunks=chunks,
+            is_overview=is_overview,
+            history=recent_history,
+        )
         metrics = GenerationMetrics(model=llm_provider.model_name)
         collected_tokens: list[str] = []
 
@@ -220,7 +265,9 @@ def chat(
             return
 
         full_answer = "".join(collected_tokens).strip() or FALLBACK_ANSWER
-        if full_answer == FALLBACK_ANSWER:
+        if full_answer == FALLBACK_ANSWER or full_answer.startswith(
+            "Sorry, I couldn't find information about that in your uploaded documents"
+        ):
             citations = []
 
         assistant_msg = Message(
@@ -232,12 +279,13 @@ def chat(
         db.add(assistant_msg)
         db.commit()
 
-        query_cache.set(
-            user_id=current_user.id,
-            question=question,
-            document_id=payload.document_id,
-            value={"answer": full_answer, "sources": citations},
-        )
+        if not is_followup:
+            query_cache.set(
+                user_id=current_user.id,
+                question=question,
+                document_id=payload.document_id,
+                value={"answer": full_answer, "sources": citations},
+            )
 
         total_latency_ms = round((time.perf_counter() - request_start) * 1000, 2)
         logger.info(
